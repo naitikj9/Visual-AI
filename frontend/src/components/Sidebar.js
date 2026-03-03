@@ -1,0 +1,174 @@
+import { Plus, MessageSquare, Trash2, ImageIcon, Clock, GraduationCap, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+
+function formatRelativeTime(dateStr) {
+  try {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return "Just now";
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return `${diffDay}d ago`;
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
+const SUBJECT_SHORT = {
+  general: "",
+  dsa: "DSA",
+  dbms: "DBMS",
+  ml: "ML",
+  os: "OS",
+  cn: "CN",
+};
+
+export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout }) {
+  return (
+    <div className="flex flex-col h-full" data-testid="sidebar">
+      {/* Header */}
+      <div className="p-4 pb-3">
+        <div className="flex items-center gap-2.5 mb-5">
+          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-sm shadow-primary/20">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </div>
+          <div>
+            <h1 className="font-bold text-base tracking-tight leading-none" style={{ fontFamily: 'Manrope, sans-serif' }} data-testid="app-title">
+              Visual<span className="text-primary">AI</span>
+            </h1>
+            <p className="text-[10px] text-muted-foreground mt-0.5">Academic Assistant</p>
+          </div>
+        </div>
+        <Button
+          onClick={onNewChat}
+          className="w-full justify-center gap-2 rounded-xl h-10 font-semibold shadow-sm transition-all duration-200 active:scale-[0.98]"
+          data-testid="new-chat-btn"
+        >
+          <Plus className="h-4 w-4" />
+          New Chat
+        </Button>
+      </div>
+
+      <Separator className="mx-4" />
+
+      {/* Session list */}
+      <div className="px-4 pt-3 pb-1.5">
+        <div className="flex items-center gap-1.5">
+          <Clock className="h-3 w-3 text-muted-foreground/60" />
+          <p className="text-[11px] font-semibold text-muted-foreground/70 uppercase tracking-widest">History</p>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto px-2">
+        <div className="space-y-0.5 p-2" data-testid="session-list">
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-xl">
+                <Skeleton className="h-4 w-full mb-2" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ))
+          ) : sessions.length === 0 ? (
+            <div className="text-center py-10" data-testid="no-sessions-msg">
+              <div className="mx-auto h-10 w-10 rounded-xl bg-muted flex items-center justify-center mb-3">
+                <MessageSquare className="h-5 w-5 text-muted-foreground/50" />
+              </div>
+              <p className="text-sm text-muted-foreground">No conversations yet</p>
+              <p className="text-xs text-muted-foreground/60 mt-1">Start a new chat above</p>
+            </div>
+          ) : (
+            sessions.map((session) => (
+              <div
+                key={session.id}
+                className={cn(
+                  "px-3 py-2.5 rounded-xl cursor-pointer session-item",
+                  activeSessionId === session.id
+                    ? "session-item-active"
+                    : "hover:bg-accent/60"
+                )}
+                onClick={() => onSelect(session.id)}
+                data-testid={`session-item-${session.id}`}
+              >
+                <div className="flex items-center gap-2">
+                  <div className={cn(
+                    "h-7 w-7 rounded-lg flex items-center justify-center shrink-0",
+                    activeSessionId === session.id ? "bg-primary/10" : "bg-muted"
+                  )}>
+                    {session.has_image ? (
+                      <ImageIcon className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
+                    ) : session.subject && session.subject !== "general" ? (
+                      <GraduationCap className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
+                    ) : (
+                      <MessageSquare className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
+                    )}
+                  </div>
+                  <p className={cn(
+                    "text-[13px] font-medium truncate flex-1 min-w-0",
+                    activeSessionId === session.id ? "text-primary" : "text-foreground/80"
+                  )}>{session.title}</p>
+                  <button
+                    className="h-6 w-6 flex items-center justify-center rounded-md bg-transparent hover:bg-red-100 text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(session.id);
+                    }}
+                    aria-label="Delete session"
+                    data-testid={`delete-session-${session.id}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-1 mt-0.5 ml-9">
+                  {session.subject && SUBJECT_SHORT[session.subject] && (
+                    <span className="text-[9px] font-semibold uppercase bg-primary/8 text-primary/70 px-1.5 py-0.5 rounded">
+                      {SUBJECT_SHORT[session.subject]}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-muted-foreground/60 truncate">
+                    {session.message_count > 0 && `${session.message_count} msgs`}
+                    {session.message_count > 0 && session.updated_at && " · "}
+                    {session.updated_at && formatRelativeTime(session.updated_at)}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* User section at bottom */}
+      {user && (
+        <div className="mt-auto border-t p-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <span className="text-xs font-bold text-primary uppercase">
+                {user.email?.[0] || "U"}
+              </span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium truncate" data-testid="sidebar-user-email">{user.email}</p>
+            </div>
+            <button
+              onClick={onLogout}
+              className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0"
+              aria-label="Logout"
+              data-testid="logout-btn"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

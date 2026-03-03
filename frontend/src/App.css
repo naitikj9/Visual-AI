@@ -1,0 +1,72 @@
+/* VisualAI App Styles */
+
+/* AI message rich text */
+.ai-message-content p {
+    margin-bottom: 0.5rem;
+    line-height: 1.65;
+}
+.ai-message-content p:last-child {
+    margin-bottom: 0;
+}
+.ai-message-content ul,
+.ai-message-content ol {
+    padding-left: 1.25rem;
+    margin-bottom: 0.5rem;
+}
+.ai-message-content li {
+    margin-bottom: 0.25rem;
+    line-height: 1.6;
+}
+.ai-message-content code {
+    background: hsl(var(--primary) / 0.08);
+    color: hsl(var(--primary));
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.3rem;
+    font-size: 0.85em;
+    font-weight: 500;
+}
+.ai-message-content pre {
+    background: hsl(var(--foreground) / 0.04);
+    padding: 0.875rem;
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    margin-bottom: 0.5rem;
+    border: 1px solid hsl(var(--border));
+}
+.ai-message-content pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+}
+
+/* Input focus glow */
+.input-glow:focus-within {
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.08);
+}
+
+/* Image thumbnail in chat */
+.chat-image-thumb {
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chat-image-thumb:hover {
+    transform: scale(1.01);
+    box-shadow: 0 8px 30px hsl(var(--foreground) / 0.08);
+}
+
+/* Sidebar session item */
+.session-item {
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.session-item:hover {
+    transform: translateX(2px);
+}
+.session-item-active {
+    background: hsl(var(--primary) / 0.08);
+    border-left: 3px solid hsl(var(--primary));
+}
+
+/* Empty state subtle background pattern */
+.empty-bg-pattern {
+    background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
+    background-size: 24px 24px;
+}

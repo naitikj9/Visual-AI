@@ -1,0 +1,165 @@
+{
+  "identity": {
+    "name": "E1_VisualAI",
+    "archetype": "Swiss Utility",
+    "vibe": "Precision, Clarity, Intelligent, Tool-First",
+    "principles": [
+      "Content is King: The user's image is the hero. UI recedes.",
+      "Swiss Precision: High contrast, strict grids, legible typography.",
+      "Functional Animation: Motion indicates state, not decoration.",
+      "Density where it matters: Chat is dense, Image view is expansive."
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "heading": {
+        "family": "Manrope, sans-serif",
+        "weights": ["600", "700"],
+        "usage": "Page titles, Section headers, Modal titles"
+      },
+      "body": {
+        "family": "Inter, -apple-system, sans-serif",
+        "weights": ["400", "500"],
+        "usage": "Chat messages, Inputs, Sidebar items"
+      },
+      "code": {
+        "family": "JetBrains Mono, monospace",
+        "weights": ["400"],
+        "usage": "Code snippets, System logs, IDs"
+      }
+    },
+    "scale": {
+      "h1": "text-4xl font-bold tracking-tight lg:text-5xl",
+      "h2": "text-3xl font-semibold tracking-tight",
+      "h3": "text-2xl font-semibold tracking-tight",
+      "p": "text-base leading-7",
+      "small": "text-sm font-medium leading-none"
+    }
+  },
+  "colors": {
+    "light": {
+      "background": "#ffffff",
+      "foreground": "#0f172a",
+      "card": "#ffffff",
+      "card_foreground": "#0f172a",
+      "popover": "#ffffff",
+      "popover_foreground": "#0f172a",
+      "primary": "#004EEB",
+      "primary_foreground": "#ffffff",
+      "secondary": "#f1f5f9",
+      "secondary_foreground": "#0f172a",
+      "muted": "#f8fafc",
+      "muted_foreground": "#64748b",
+      "accent": "#f1f5f9",
+      "accent_foreground": "#0f172a",
+      "destructive": "#ef4444",
+      "destructive_foreground": "#ffffff",
+      "border": "#e2e8f0",
+      "input": "#e2e8f0",
+      "ring": "#004EEB"
+    },
+    "dark": {
+      "background": "#09090b",
+      "foreground": "#f8fafc",
+      "card": "#09090b",
+      "card_foreground": "#f8fafc",
+      "popover": "#09090b",
+      "popover_foreground": "#f8fafc",
+      "primary": "#3b82f6",
+      "primary_foreground": "#ffffff",
+      "secondary": "#1e293b",
+      "secondary_foreground": "#f8fafc",
+      "muted": "#1e293b",
+      "muted_foreground": "#94a3b8",
+      "accent": "#1e293b",
+      "accent_foreground": "#f8fafc",
+      "destructive": "#7f1d1d",
+      "destructive_foreground": "#f8fafc",
+      "border": "#1e293b",
+      "input": "#1e293b",
+      "ring": "#1d4ed8"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "container_padding": "p-6 md:p-8 lg:p-12",
+      "section_gap": "gap-8",
+      "item_gap": "gap-4"
+    },
+    "grid": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-[280px_1fr] h-screen overflow-hidden",
+      "card_grid": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+    },
+    "structure": {
+      "sidebar": "hidden md:flex flex-col w-[280px] border-r bg-muted/30",
+      "main": "flex-1 flex flex-col h-full overflow-hidden relative",
+      "chat_container": "flex-1 overflow-y-auto p-4 md:p-6 space-y-6 scroll-smooth",
+      "input_area": "p-4 border-t bg-background/80 backdrop-blur-sm sticky bottom-0 z-10"
+    }
+  },
+  "components": {
+    "button": {
+      "default": "rounded-md font-medium transition-all duration-200 active:scale-95",
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
+      "ghost": "hover:bg-accent hover:text-accent-foreground",
+      "outline": "border border-input bg-background hover:bg-accent hover:text-accent-foreground"
+    },
+    "card": {
+      "style": "rounded-lg border bg-card text-card-foreground shadow-sm",
+      "header": "flex flex-col space-y-1.5 p-6",
+      "content": "p-6 pt-0"
+    },
+    "input": {
+      "style": "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    },
+    "chat_bubble": {
+      "user": "bg-primary text-primary-foreground ml-auto max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2",
+      "ai": "bg-muted text-foreground mr-auto max-w-[85%] rounded-2xl rounded-tl-sm px-4 py-2 border border-border/50"
+    }
+  },
+  "visual_assets": {
+    "logo_style": "font-bold text-xl tracking-tighter flex items-center gap-2",
+    "empty_state_image": "https://images.unsplash.com/photo-1767347406710-ba6e600c3ce1?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "icons": "Lucide React (e.g., MessageSquare, Image, Upload, History, Plus, Settings, ChevronRight)"
+  },
+  "motion": {
+    "transition_base": "transition-all duration-200 ease-out",
+    "hover_lift": "hover:-translate-y-0.5 hover:shadow-md",
+    "fade_in": "animate-in fade-in zoom-in-95 duration-300",
+    "slide_in": "animate-in slide-in-from-left-2 duration-300"
+  },
+  "accessibility": {
+    "contrast_check": "Ensure primary blue #004EEB is used with white text. Use darker slate #64748b for muted text on white.",
+    "focus_states": "All interactive elements must have visible focus rings.",
+    "aria_labels": "Buttons with icons only must have aria-label."
+  },
+  "universal_guidelines": [
+    "Do NOT use gradients for backgrounds. Keep it flat and clean.",
+    "Use 'Inter' for all UI text to ensure readability.",
+    "Ensure the Chat Input is always visible and accessible.",
+    "Images uploaded by users should have a 'lightbox' or 'zoom' modal feature.",
+    "Sidebar should collapse on mobile to a drawer/sheet.",
+    "Use skeleton loaders instead of spinners for initial data fetching.",
+    "Toasts must be used for success/error feedback (Sonner)."
+  ],
+  "instructions_to_main_agent": {
+    "setup": "Ensure 'lucide-react', 'clsx', 'tailwind-merge' are used. 'sonner' is already installed.",
+    "pages": [
+      {
+        "name": "Layout",
+        "path": "/app/frontend/src/components/Layout.js",
+        "description": "Main app shell with Sidebar and Mobile Nav."
+      },
+      {
+        "name": "Home/Landing",
+        "path": "/app/frontend/src/pages/Home.js",
+        "description": "Welcome screen. Use the 'empty_state_image' here. Call to action: 'Upload Image' or 'New Chat'."
+      },
+      {
+        "name": "ChatInterface",
+        "path": "/app/frontend/src/pages/Chat.js",
+        "description": "Split view: Image Preview (Top/Left) + Chat Thread (Bottom/Right). Floating Input bar."
+      }
+    ]
+  }
+}
