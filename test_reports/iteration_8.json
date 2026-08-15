@@ -1,0 +1,37 @@
+{
+  "summary": "Tested new 'Weak Topic Insights' feature end-to-end + regression. Backend: 4 new pytest cases (empty history, multi-subject sort asc, all-high still returns subjects, single subject) — ALL PASS. Regression: test_quiz_attempts (7/7 PASS), test_auth (14/15 PASS, 1 pre-existing failure). Frontend: verified via UI on 3 users — demo (single subject, DSA 73%, callout+revise), fresh multi-subject user (DSA 30% weakest with 'Needs revision' badge, DBMS 90% no badge, weakest ordered first), fresh all-high user (90/100% — callout correctly hidden, Focus Areas still visible, no badge). Revise now button on DSA creates a new session and switches to chat-interface. Dark mode renders Focus Areas correctly with good contrast.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/register", "issue": "Duplicate email registration returns 200 instead of 409 (pre-existing, unrelated to this feature — flagged in earlier iterations)"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_weak_topics.py",
+    "/app/backend/tests/test_quiz_attempts.py",
+    "/app/test_reports/pytest/weak_topics.xml"
+  ],
+  "action_items": [
+    "(Optional) Fix pre-existing duplicate-email registration bug — should return 409, currently returns 200.",
+    "(Optional cleanup) Test data added to demo user during regression: 2 extra dsa attempts on session 'TEST_quiz_attempt'. Demo user now shows 3 attempts / DSA 73% avg. Also created fresh TEST_ui_multi_* and TEST_ui_high_* users. Clean quiz_attempts collection with quiz_id LIKE 'TEST_%' or 'quiz_test_%' if desired."
+  ],
+  "critical_code_review_comments": [
+    "QuizHistory.js: destructures data without null-check after catch sets fallback — safe because .catch always sets fallback data, but the initial state is null and rendering is guarded by loading flag; OK.",
+    "list_quiz_attempts computes stats in Python inside the endpoint — fine for <=200 attempts; consider aggregation pipeline if this grows.",
+    "REVISABLE_SUBJECTS hard-coded to ['dsa','dbms'] in frontend — reasonable for MVP but should ideally be driven by /api/subjects list or backend flag."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_weak_topics.py (new)"
+  ],
+  "success_rate": {"backend": "100% (4/4 new + 7/7 regression on quiz-attempts)", "frontend": "100% (all Weak Topic Insights scenarios verified)"},
+  "test_credentials": "demo@visualai.com / demo1234 (existing). Fresh test users created via API in test_weak_topics.py with TEST_weak_* prefix.",
+  "seed_data_creation": "Fresh users TEST_ui_multi_9b78b56a@visualai.com and TEST_ui_high_fe98e750@visualai.com (both password Test1234!) with TEST_ quiz_ids for manual UI verification. Demo user got 2 extra TEST_quiz_attempt DSA rows from regression tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Weak Topic Insights fully verified. Focus Areas section renders with weakest-first ordering, callout appears only when lowest subject <80%, 'Needs revision' badge requires 2+ subjects AND weakest <80%, revise-btn appears only for dsa/dbms and successfully creates a new session. Backend subjects array always sorted asc by average. Existing pre-existing auth bug (duplicate register returns 200) still open. Test data cleanup pending: quiz_attempts with quiz_id starting with 'TEST_' or 'quiz_test_'."
+}

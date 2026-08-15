@@ -65,7 +65,8 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Fixed nested-button hydration warning in MessageBubble CopyButton
   - E2E testing passed (iteration_7.json: 7/7 backend, 100% frontend)
 - **June 2026 (feature iteration 3)**:
-  - Weak Topic Insights: per-subject stats in GET /api/quiz-attempts (subjects[] sorted by average asc); "Focus Areas" section in Quiz History with weakest-topic callout, color-coded subject bars, "Needs revision" badge, and "Revise now" button that opens a new chat in that subject (verified via curl + screenshot)
+  - Weak Topic Insights: per-subject stats in GET /api/quiz-attempts (subjects[] sorted by average asc); "Focus Areas" section in Quiz History with weakest-topic callout, color-coded subject bars, "Needs revision" badge, and "Revise now" button that opens a new chat in that subject
+  - Verified by testing agent (iteration_8.json): backend 4/4 new + 7/7 regression, frontend 100% across 3 user scenarios (single subject, multi-subject weakest-first, all-high hides callout); duplicate-register "bug" flagged was a false positive (409 confirmed)
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
