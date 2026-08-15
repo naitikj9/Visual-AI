@@ -1,8 +1,12 @@
 import ReactMarkdown from "react-markdown";
 
+const A4_CONTENT_WIDTH_PX = 760;
+const IMG_MAX_WIDTH_PX = 320;
+const IMG_MAX_HEIGHT_PX = 260;
+
 const styles = {
   page: {
-    width: "760px",
+    width: `${A4_CONTENT_WIDTH_PX}px`,
     padding: "36px 42px",
     background: "#ffffff",
     color: "#1a1a1a",
@@ -50,7 +54,7 @@ const styles = {
     wordBreak: "break-word",
     overflowWrap: "anywhere",
   },
-  img: { maxWidth: "320px", maxHeight: "260px", borderRadius: "8px", border: "1px solid #e5e5e5", marginBottom: "18px" },
+  img: { maxWidth: `${IMG_MAX_WIDTH_PX}px`, maxHeight: `${IMG_MAX_HEIGHT_PX}px`, borderRadius: "8px", border: "1px solid #e5e5e5", marginBottom: "18px" },
 };
 
 function MdCode({ inline, className, children }) {

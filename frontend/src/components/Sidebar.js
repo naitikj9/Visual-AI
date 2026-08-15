@@ -6,18 +6,22 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 
+const MS_PER_MINUTE = 60000;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const DAYS_PER_WEEK = 7;
+const SKELETON_KEYS = ["skeleton-1", "skeleton-2", "skeleton-3", "skeleton-4"];
+
 function formatRelativeTime(dateStr) {
   try {
     const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMin = Math.floor(diffMs / 60000);
+    const diffMin = Math.floor((new Date() - date) / MS_PER_MINUTE);
     if (diffMin < 1) return "Just now";
-    if (diffMin < 60) return `${diffMin}m ago`;
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}h ago`;
-    const diffDay = Math.floor(diffHr / 24);
-    if (diffDay < 7) return `${diffDay}d ago`;
+    if (diffMin < MINUTES_PER_HOUR) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / MINUTES_PER_HOUR);
+    if (diffHr < HOURS_PER_DAY) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / HOURS_PER_DAY);
+    if (diffDay < DAYS_PER_WEEK) return `${diffDay}d ago`;
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   } catch {
     return "";
@@ -33,8 +37,99 @@ const SUBJECT_SHORT = {
   cn: "CN",
 };
 
+function getSessionIcon(session) {
+  if (session.has_image) return ImageIcon;
+  if (session.subject && session.subject !== "general") return GraduationCap;
+  return MessageSquare;
+}
+
+function SessionSkeletons() {
+  return SKELETON_KEYS.map((key) => (
+    <div key={key} className="p-3 rounded-xl">
+      <Skeleton className="h-4 w-full mb-2" />
+      <Skeleton className="h-3 w-2/3" />
+    </div>
+  ));
+}
+
+function NoSessions() {
+  return (
+    <div className="text-center py-10" data-testid="no-sessions-msg">
+      <div className="mx-auto h-10 w-10 rounded-xl bg-muted flex items-center justify-center mb-3">
+        <MessageSquare className="h-5 w-5 text-muted-foreground/50" />
+      </div>
+      <p className="text-sm text-muted-foreground">No conversations yet</p>
+      <p className="text-xs text-muted-foreground/60 mt-1">Start a new chat above</p>
+    </div>
+  );
+}
+
+function SessionItem({ session, isActive, onSelect, onDelete }) {
+  const SessionIcon = getSessionIcon(session);
+  return (
+    <div
+      className={cn(
+        "px-3 py-2.5 rounded-xl cursor-pointer session-item",
+        isActive ? "bg-accent" : "hover:bg-accent/60"
+      )}
+      onClick={() => onSelect(session.id)}
+      data-testid={`session-item-${session.id}`}
+    >
+      <div className="flex items-center gap-2">
+        <div className={cn(
+          "h-7 w-7 rounded-lg flex items-center justify-center shrink-0",
+          isActive ? "bg-primary/10" : "bg-muted"
+        )}>
+          <SessionIcon className={cn("h-3.5 w-3.5", isActive ? "text-primary" : "text-muted-foreground/60")} />
+        </div>
+        <p className={cn(
+          "text-[13px] font-medium truncate flex-1 min-w-0",
+          isActive ? "text-primary" : "text-foreground/80"
+        )}>{session.title}</p>
+        <button
+          className="h-6 w-6 flex items-center justify-center rounded-md bg-transparent hover:bg-red-100 dark:hover:bg-red-950/50 text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(session.id);
+          }}
+          aria-label="Delete session"
+          data-testid={`delete-session-${session.id}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <div className="flex items-center gap-1 mt-0.5 ml-9">
+        {session.subject && SUBJECT_SHORT[session.subject] && (
+          <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded">
+            {SUBJECT_SHORT[session.subject]}
+          </span>
+        )}
+        <span className="text-[10px] text-muted-foreground/60 truncate">
+          {session.message_count > 0 && `${session.message_count} msgs`}
+          {session.message_count > 0 && session.updated_at && " · "}
+          {session.updated_at && formatRelativeTime(session.updated_at)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive }) {
   const { theme, toggleTheme } = useTheme();
+
+  const renderSessionList = () => {
+    if (loading) return <SessionSkeletons />;
+    if (sessions.length === 0) return <NoSessions />;
+    return sessions.map((session) => (
+      <SessionItem
+        key={session.id}
+        session={session}
+        isActive={activeSessionId === session.id}
+        onSelect={onSelect}
+        onDelete={onDelete}
+      />
+    ));
+  };
 
   return (
     <div className="flex flex-col h-full" data-testid="sidebar">
@@ -87,78 +182,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
       </div>
       <div className="flex-1 overflow-y-auto px-2">
         <div className="space-y-0.5 p-2" data-testid="session-list">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="p-3 rounded-xl">
-                <Skeleton className="h-4 w-full mb-2" />
-                <Skeleton className="h-3 w-2/3" />
-              </div>
-            ))
-          ) : sessions.length === 0 ? (
-            <div className="text-center py-10" data-testid="no-sessions-msg">
-              <div className="mx-auto h-10 w-10 rounded-xl bg-muted flex items-center justify-center mb-3">
-                <MessageSquare className="h-5 w-5 text-muted-foreground/50" />
-              </div>
-              <p className="text-sm text-muted-foreground">No conversations yet</p>
-              <p className="text-xs text-muted-foreground/60 mt-1">Start a new chat above</p>
-            </div>
-          ) : (
-            sessions.map((session) => (
-              <div
-                key={session.id}
-                className={cn(
-                  "px-3 py-2.5 rounded-xl cursor-pointer session-item",
-                  activeSessionId === session.id
-                    ? "bg-accent"
-                    : "hover:bg-accent/60"
-                )}
-                onClick={() => onSelect(session.id)}
-                data-testid={`session-item-${session.id}`}
-              >
-                <div className="flex items-center gap-2">
-                  <div className={cn(
-                    "h-7 w-7 rounded-lg flex items-center justify-center shrink-0",
-                    activeSessionId === session.id ? "bg-primary/10" : "bg-muted"
-                  )}>
-                    {session.has_image ? (
-                      <ImageIcon className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
-                    ) : session.subject && session.subject !== "general" ? (
-                      <GraduationCap className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
-                    ) : (
-                      <MessageSquare className={cn("h-3.5 w-3.5", activeSessionId === session.id ? "text-primary" : "text-muted-foreground/60")} />
-                    )}
-                  </div>
-                  <p className={cn(
-                    "text-[13px] font-medium truncate flex-1 min-w-0",
-                    activeSessionId === session.id ? "text-primary" : "text-foreground/80"
-                  )}>{session.title}</p>
-                  <button
-                    className="h-6 w-6 flex items-center justify-center rounded-md bg-transparent hover:bg-red-100 dark:hover:bg-red-950/50 text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(session.id);
-                    }}
-                    aria-label="Delete session"
-                    data-testid={`delete-session-${session.id}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div className="flex items-center gap-1 mt-0.5 ml-9">
-                  {session.subject && SUBJECT_SHORT[session.subject] && (
-                    <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded">
-                      {SUBJECT_SHORT[session.subject]}
-                    </span>
-                  )}
-                  <span className="text-[10px] text-muted-foreground/60 truncate">
-                    {session.message_count > 0 && `${session.message_count} msgs`}
-                    {session.message_count > 0 && session.updated_at && " · "}
-                    {session.updated_at && formatRelativeTime(session.updated_at)}
-                  </span>
-                </div>
-              </div>
-            ))
-          )}
+          {renderSessionList()}
         </div>
       </div>
 

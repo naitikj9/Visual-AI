@@ -9,6 +9,7 @@ import QuizView from "@/components/QuizView";
 import PdfExportView from "@/components/PdfExportView";
 import ChatTopBar, { SUBJECT_ICONS } from "@/components/ChatTopBar";
 import Composer from "@/components/Composer";
+import usePdfExport from "@/hooks/usePdfExport";
 
 const SUBJECT_PLACEHOLDERS = {
   general: "Ask any academic question...",
@@ -16,7 +17,8 @@ const SUBJECT_PLACEHOLDERS = {
   dbms: "e.g. What is normalization in databases?...",
 };
 
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_IMAGE_SIZE_MB = 10;
+const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function copyToClipboard(text) {
@@ -42,13 +44,12 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
   const [uploading, setUploading] = useState(false);
   const [stagedImage, setStagedImage] = useState(null);
   const [quizOpen, setQuizOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const { exporting, exportRef, exportPdf } = usePdfExport(session);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileRef = useRef(null);
-  const exportRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -65,8 +66,8 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
       toast.error("Please upload a JPEG, PNG, or WebP image");
       return;
     }
-    if (file.size > MAX_SIZE) {
-      toast.error("Image must be under 10MB");
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error(`Image must be under ${MAX_IMAGE_SIZE_MB}MB`);
       return;
     }
     const reader = new FileReader();
@@ -111,41 +112,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     }
   };
 
-  const handleExportPdf = () => {
-    if (!(session.messages || []).length) {
-      toast.error("Nothing to export yet — ask a question first");
-      return;
-    }
-    setExporting(true);
-  };
-
-  useEffect(() => {
-    if (!exporting) return;
-    const t = setTimeout(async () => {
-      try {
-        const html2pdf = (await import("html2pdf.js")).default;
-        const filename = `${(session.title || "visualai-chat").replace(/[^a-z0-9 \-_]/gi, "").trim().slice(0, 60) || "visualai-chat"}.pdf`;
-        await html2pdf()
-          .set({
-            margin: [10, 8],
-            filename,
-            image: { type: "jpeg", quality: 0.95 },
-            html2canvas: { scale: 2, useCORS: true },
-            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-            pagebreak: { mode: ["css", "legacy"] },
-          })
-          .from(exportRef.current)
-          .save();
-        toast.success("PDF downloaded");
-      } catch {
-        toast.error("Failed to export PDF");
-      } finally {
-        setExporting(false);
-      }
-    }, 400);
-    return () => clearTimeout(t);
-  }, [exporting, session]);
-
   const handleAsk = async (e) => {
     e.preventDefault();
     if (!question.trim() || sending) return;
@@ -183,7 +149,7 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
         onSelectSubject={(id) => onUpdateSubject(session.id, id)}
         onQuiz={() => hasContent ? setQuizOpen(true) : toast.error("Ask a question or upload an image first")}
         onShare={handleShare}
-        onExport={handleExportPdf}
+        onExport={exportPdf}
         sharing={sharing}
         exporting={exporting}
       />

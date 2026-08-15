@@ -74,6 +74,14 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Test hygiene: credentials via TEST_USER_EMAIL/TEST_USER_PASSWORD env vars, removed hardcoded URL fallback, random passwords for fresh test users; Layout console.error removed (toasts instead); empty catches documented/handled; /app/auth_testing.md added
   - NOT applied (justified): analyzer's "missing hook deps" were mostly false positives (module imports/globals/refs are not reactive deps — ESLint exhaustive-deps compiles clean); Sidebar skeleton index keys kept (static placeholders)
   - Full regression passed (iteration_9.json): 40/40 backend pytest, 100% frontend E2E
+- **June 2026 (code review round 2 — frontend only)**:
+  - Custom hooks extracted: hooks/useVoiceRecorder.js, hooks/usePdfExport.js, hooks/useQuiz.js
+  - Component splits: Composer → RecordingBar/TranscribingBar/StagedImagePreview; QuizQuestionCard → OptionButton + optionClasses/letterClasses helpers; Sidebar → SessionItem/SessionSkeletons/NoSessions + getSessionIcon
+  - Nested ternaries flattened (Sidebar, QuizView scoreMessage, QuizQuestionCard, Layout renderMainContent, Composer)
+  - Perf: AuthContext/ThemeContext values memoized (useMemo/useCallback); MessageBubble MARKDOWN_COMPONENTS + code style constants module-level; QuizHistory chart config constants
+  - Magic numbers named (MS_PER_MINUTE, MIN_AUDIO_BLOB_BYTES, MAX_IMAGE_SIZE_MB, GOOD/OK_SCORE_PCT, A4_CONTENT_WIDTH_PX, etc.); error logging added to intentional catches
+  - Hook-dependency findings again skipped as false positives (refs/setState/module imports are stable per React rules)
+  - Frontend regression passed (iteration_10.json): 100%, all flows verified
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")

@@ -6,17 +6,31 @@ import { cn } from "@/lib/utils";
 
 const SUBJECT_NAMES = { general: "General", dsa: "DSA", dbms: "DBMS", ml: "ML", os: "OS", cn: "CN" };
 const REVISABLE_SUBJECTS = ["dsa", "dbms"];
-
-function barColor(pct) {
-  if (pct >= 80) return "bg-green-500";
-  if (pct >= 50) return "bg-amber-500";
-  return "bg-red-500";
-}
+const GOOD_SCORE_PCT = 80;
+const OK_SCORE_PCT = 50;
+const MIN_BAR_WIDTH_PCT = 3;
+const CHART_MARGIN = { top: 6, right: 8, left: -22, bottom: 0 };
+const AXIS_TICK_STYLE = { fontSize: 10, fill: "hsl(var(--muted-foreground))" };
+const PCT_DOMAIN = [0, 100];
+const LINE_DOT = { r: 3.5, fill: "hsl(var(--primary))" };
+const TOOLTIP_STYLE = {
+  background: "hsl(var(--popover))",
+  border: "1px solid hsl(var(--border))",
+  borderRadius: "12px",
+  fontSize: "12px",
+  color: "hsl(var(--foreground))",
+};
 
 function pctColor(pct) {
-  if (pct >= 80) return "text-green-600 dark:text-green-400";
-  if (pct >= 50) return "text-amber-600 dark:text-amber-400";
+  if (pct >= GOOD_SCORE_PCT) return "text-green-600 dark:text-green-400";
+  if (pct >= OK_SCORE_PCT) return "text-amber-600 dark:text-amber-400";
   return "text-red-500 dark:text-red-400";
+}
+
+function barColor(pct) {
+  if (pct >= GOOD_SCORE_PCT) return "bg-green-500";
+  if (pct >= OK_SCORE_PCT) return "bg-amber-500";
+  return "bg-red-500";
 }
 
 function formatDate(dateStr) {
@@ -49,7 +63,7 @@ export default function QuizHistory({ onRevise }) {
 
   const { attempts, stats } = data;
   const subjectStats = stats.subjects || [];
-  const weakest = subjectStats.length > 0 && subjectStats[0].average < 80 ? subjectStats[0] : null;
+  const weakest = subjectStats.length > 0 && subjectStats[0].average < GOOD_SCORE_PCT ? subjectStats[0] : null;
   const chartData = [...attempts]
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
     .map((a, i) => ({ name: `#${i + 1}`, pct: a.percentage }));
@@ -127,7 +141,7 @@ export default function QuizHistory({ onRevise }) {
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold uppercase tracking-wide">{SUBJECT_NAMES[s.subject] || s.subject}</span>
-                          {i === 0 && subjectStats.length > 1 && s.average < 80 && (
+                          {i === 0 && subjectStats.length > 1 && s.average < GOOD_SCORE_PCT && (
                             <span className="text-[9px] font-bold uppercase tracking-wider text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded">
                               Needs revision
                             </span>
@@ -159,21 +173,15 @@ export default function QuizHistory({ onRevise }) {
                 </div>
                 <div className="h-44">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData} margin={{ top: 6, right: 8, left: -22, bottom: 0 }}>
+                    <LineChart data={chartData} margin={CHART_MARGIN}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                      <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="name" tick={AXIS_TICK_STYLE} axisLine={false} tickLine={false} />
+                      <YAxis domain={PCT_DOMAIN} tick={AXIS_TICK_STYLE} axisLine={false} tickLine={false} />
                       <RTooltip
                         formatter={(v) => [`${v}%`, "Score"]}
-                        contentStyle={{
-                          background: "hsl(var(--popover))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "12px",
-                          fontSize: "12px",
-                          color: "hsl(var(--foreground))",
-                        }}
+                        contentStyle={TOOLTIP_STYLE}
                       />
-                      <Line type="monotone" dataKey="pct" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 3.5, fill: "hsl(var(--primary))" }} />
+                      <Line type="monotone" dataKey="pct" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={LINE_DOT} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

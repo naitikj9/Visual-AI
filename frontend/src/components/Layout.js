@@ -46,8 +46,9 @@ export default function Layout() {
     try {
       const res = await apiClient.get("/subjects");
       setSubjects(res.data);
-    } catch {
+    } catch (err) {
       // non-blocking: subject list stays empty, chat still works
+      console.error("Failed to load subjects:", err);
     }
   }, []);
 
@@ -126,6 +127,21 @@ export default function Layout() {
     }
   };
 
+  const renderMainContent = () => {
+    if (showQuizHistory) return <QuizHistory onRevise={(subject) => createSession(subject)} />;
+    if (activeSession) {
+      return (
+        <ChatInterface
+          session={activeSession}
+          subjects={subjects}
+          onRefresh={refreshSession}
+          onUpdateSubject={updateSubject}
+        />
+      );
+    }
+    return <EmptyState onNewChat={handleEmptyStateNewChat} subjects={subjects} />;
+  };
+
   const sidebarContent = (
     <Sidebar
       sessions={sessions}
@@ -196,18 +212,7 @@ export default function Layout() {
           </div>
         </div>
 
-        {showQuizHistory ? (
-          <QuizHistory onRevise={(subject) => createSession(subject)} />
-        ) : activeSession ? (
-          <ChatInterface
-            session={activeSession}
-            subjects={subjects}
-            onRefresh={refreshSession}
-            onUpdateSubject={updateSubject}
-          />
-        ) : (
-          <EmptyState onNewChat={handleEmptyStateNewChat} subjects={subjects} />
-        )}
+        {renderMainContent()}
       </main>
     </div>
   );

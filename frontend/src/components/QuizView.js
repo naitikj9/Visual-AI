@@ -1,68 +1,54 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import apiClient from "@/lib/api";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw, Trophy, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import QuizQuestionCard from "@/components/QuizQuestionCard";
+import useQuiz from "@/hooks/useQuiz";
+
+function scoreMessage(score, total) {
+  if (score === total) return "Perfect score — outstanding!";
+  if (score >= total / 2) return "Nice work! Review the explanations below.";
+  return "Keep going — check the explanations to learn more.";
+}
+
+function computeScore(questions, answers) {
+  return questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0);
+}
 
 export default function QuizView({ open, onClose, sessionId }) {
-  const [quiz, setQuiz] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const { quiz, loading, generate } = useQuiz(sessionId, open, onClose);
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
 
-  const generateQuiz = useCallback(async (force = false) => {
-    setLoading(true);
-    setAnswers({});
-    setSubmitted(false);
-    try {
-      if (!force) {
-        // 404 means no cached quiz yet — fall through to generation
-        const cached = await apiClient
-          .get(`/sessions/${sessionId}/quiz`)
-          .then((r) => r.data)
-          .catch(() => null);
-        if (cached) {
-          setQuiz(cached);
-          setLoading(false);
-          return;
-        }
-      }
-      const res = await apiClient.post(`/sessions/${sessionId}/quiz`, { count: 5 });
-      setQuiz(res.data);
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed to generate quiz");
-      onClose(false);
-    } finally {
-      setLoading(false);
-    }
-  }, [sessionId, onClose]);
-
   useEffect(() => {
     if (open) {
-      setQuiz(null);
-      generateQuiz(false);
+      setAnswers({});
+      setSubmitted(false);
     }
-  }, [open, generateQuiz]);
+  }, [open]);
 
   const questions = quiz?.questions || [];
   const answeredCount = Object.keys(answers).length;
-  const score = submitted
-    ? questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0)
-    : 0;
+  const score = submitted ? computeScore(questions, answers) : 0;
 
   const handleSubmit = () => {
     setSubmitted(true);
-    const finalScore = questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0);
     apiClient
       .post("/quiz-attempts", {
         session_id: sessionId,
         quiz_id: quiz.id,
-        score: finalScore,
+        score: computeScore(questions, answers),
         total: questions.length,
       })
       .catch(() => toast.error("Couldn't save this attempt to your history"));
+  };
+
+  const handleRegenerate = () => {
+    setAnswers({});
+    setSubmitted(false);
+    generate(true);
   };
 
   return (
@@ -97,13 +83,7 @@ export default function QuizView({ open, onClose, sessionId }) {
                   <p className="font-display text-lg font-bold">
                     You scored {score} / {questions.length}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {score === questions.length
-                      ? "Perfect score — outstanding!"
-                      : score >= questions.length / 2
-                      ? "Nice work! Review the explanations below."
-                      : "Keep going — check the explanations to learn more."}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{scoreMessage(score, questions.length)}</p>
                 </div>
               </div>
             )}
@@ -135,7 +115,7 @@ export default function QuizView({ open, onClose, sessionId }) {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => generateQuiz(true)}
+                  onClick={handleRegenerate}
                   variant="outline"
                   className="flex-1 h-11 rounded-xl font-semibold gap-2 transition-all duration-200 active:scale-[0.98]"
                   data-testid="quiz-regenerate-btn"
