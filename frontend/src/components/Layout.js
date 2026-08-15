@@ -183,7 +183,7 @@ export default function Layout() {
                 <circle cx="12" cy="12" r="3"/>
               </svg>
             </div>
-            <span className="font-bold text-sm tracking-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>Visual<span className="text-primary">AI</span></span>
+            <span className="font-display font-bold text-sm tracking-tight">Visual<span className="text-primary">AI</span></span>
           </div>
         </div>
 

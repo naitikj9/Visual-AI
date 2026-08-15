@@ -1,9 +1,12 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import json
+import re
+import tempfile
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
@@ -11,6 +14,7 @@ from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
 from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
+from emergentintegrations.llm.openai import OpenAISpeechToText
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 
@@ -257,22 +261,29 @@ async def create_session(data: SessionCreate, current_user: dict = Depends(get_c
 
 @api_router.get("/sessions", response_model=List[SessionListItem])
 async def list_sessions(current_user: dict = Depends(get_current_user)):
-    sessions = await db.sessions.find(
-        {"user_id": current_user["user_id"]},
-        {"_id": 0, "id": 1, "title": 1, "subject": 1, "image_base64": 1, "messages": 1, "created_at": 1, "updated_at": 1}
-    ).sort("updated_at", -1).to_list(100)
-    result = []
-    for s in sessions:
-        result.append(SessionListItem(
+    sessions = await db.sessions.aggregate([
+        {"$match": {"user_id": current_user["user_id"]}},
+        {"$sort": {"updated_at": -1}},
+        {"$limit": 100},
+        {"$project": {
+            "_id": 0, "id": 1, "title": 1, "subject": 1,
+            "created_at": 1, "updated_at": 1,
+            "has_image": {"$gt": [{"$strLenCP": {"$ifNull": ["$image_base64", ""]}}, 0]},
+            "message_count": {"$size": {"$ifNull": ["$messages", []]}},
+        }},
+    ]).to_list(100)
+    return [
+        SessionListItem(
             id=s["id"],
             title=s["title"],
             subject=s.get("subject", "general"),
-            has_image=bool(s.get("image_base64")),
-            message_count=len(s.get("messages", [])),
+            has_image=bool(s.get("has_image")),
+            message_count=int(s.get("message_count", 0)),
             created_at=s["created_at"],
             updated_at=s["updated_at"],
-        ))
-    return result
+        )
+        for s in sessions
+    ]
 
 @api_router.get("/sessions/{session_id}", response_model=SessionModel)
 async def get_session(session_id: str, current_user: dict = Depends(get_current_user)):
@@ -430,6 +441,150 @@ The student is continuing a conversation. This is NOT a new question — it is a
             }
         )
         return error_msg
+
+# --- Voice Transcription (Whisper) ---
+@api_router.post("/transcribe")
+async def transcribe_audio(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio file")
+    if len(audio_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Audio file too large (max 25MB)")
+    suffix = Path(file.filename or "voice.webm").suffix or ".webm"
+    tmp_path = None
+    try:
+        stt = OpenAISpeechToText(api_key=os.environ["EMERGENT_LLM_KEY"])
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = tmp.name
+        with open(tmp_path, "rb") as audio_file:
+            response = await stt.transcribe(file=audio_file, model="whisper-1", response_format="json")
+        return {"text": response.text}
+    except Exception as e:
+        logger.error(f"Transcription error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to transcribe audio")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+# --- Share Session ---
+@api_router.post("/sessions/{session_id}/share")
+async def share_session(session_id: str, current_user: dict = Depends(get_current_user)):
+    session = await db.sessions.find_one(
+        {"id": session_id, "user_id": current_user["user_id"]}, {"_id": 0}
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    share_id = session.get("share_id")
+    if not share_id:
+        share_id = uuid.uuid4().hex[:12]
+        await db.sessions.update_one({"id": session_id}, {"$set": {"share_id": share_id}})
+    return {"share_id": share_id}
+
+@api_router.get("/shared/{share_id}")
+async def get_shared_session(share_id: str):
+    session = await db.sessions.find_one({"share_id": share_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Shared session not found")
+    return {
+        "id": session["id"],
+        "title": session.get("title", "Shared Chat"),
+        "subject": session.get("subject", "general"),
+        "image_base64": session.get("image_base64"),
+        "image_mime": session.get("image_mime"),
+        "messages": session.get("messages", []),
+        "created_at": session.get("created_at"),
+    }
+
+# --- Quiz Generation ---
+class QuizRequest(BaseModel):
+    count: int = 5
+
+QUIZ_SYSTEM = """You are an expert quiz generator for academic subjects. Generate multiple-choice questions strictly based on the study material provided.
+Return ONLY raw JSON — no markdown fences, no commentary. The JSON must have this exact shape:
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "correct_index": 0, "explanation": "..."}]}
+Rules:
+- Exactly 4 options per question, exactly one correct answer.
+- correct_index is the 0-based index of the correct option.
+- Vary the position of the correct answer across questions.
+- explanation: 1-3 sentences explaining why the answer is correct.
+- Questions must test genuine understanding of the material discussed, not trivia."""
+
+@api_router.get("/sessions/{session_id}/quiz")
+async def get_quiz(session_id: str, current_user: dict = Depends(get_current_user)):
+    session = await db.sessions.find_one(
+        {"id": session_id, "user_id": current_user["user_id"]}, {"_id": 0}
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    quiz = session.get("quiz")
+    if not quiz:
+        raise HTTPException(status_code=404, detail="No quiz generated yet")
+    return quiz
+
+@api_router.post("/sessions/{session_id}/quiz")
+async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict = Depends(get_current_user)):
+    session = await db.sessions.find_one(
+        {"id": session_id, "user_id": current_user["user_id"]}, {"_id": 0}
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    messages = session.get("messages", [])
+    has_image = bool(session.get("image_base64"))
+    if not messages and not has_image:
+        raise HTTPException(status_code=400, detail="Ask a question or upload an image first to generate a quiz")
+
+    count = max(3, min(data.count or 5, 10))
+    convo = "\n\n".join(
+        f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['text'][:3000]}" for m in messages[-10:]
+    )
+    prompt = f"Study material / conversation:\n\n{convo if convo else '(See attached image for the study material)'}\n\nGenerate exactly {count} multiple-choice questions based on this material."
+
+    try:
+        chat = LlmChat(
+            api_key=os.environ["EMERGENT_LLM_KEY"],
+            session_id=f"quiz-{session_id}-{uuid.uuid4().hex[:8]}",
+            system_message=QUIZ_SYSTEM,
+        )
+        chat.with_model("openai", "gpt-4o")
+        file_contents = [ImageContent(image_base64=session["image_base64"])] if has_image else None
+        response_text = await chat.send_message(UserMessage(text=prompt, file_contents=file_contents))
+
+        match = re.search(r"\{.*\}", response_text, re.DOTALL)
+        if not match:
+            raise ValueError("No JSON found in LLM response")
+        quiz_data = json.loads(match.group(0))
+        questions = []
+        for q in quiz_data.get("questions", []):
+            if (
+                isinstance(q.get("question"), str)
+                and isinstance(q.get("options"), list)
+                and len(q["options"]) == 4
+                and isinstance(q.get("correct_index"), int)
+                and 0 <= q["correct_index"] <= 3
+            ):
+                questions.append({
+                    "question": q["question"],
+                    "options": [str(o) for o in q["options"]],
+                    "correct_index": q["correct_index"],
+                    "explanation": str(q.get("explanation", "")),
+                })
+        if not questions:
+            raise ValueError("No valid questions parsed")
+
+        quiz = {
+            "id": str(uuid.uuid4()),
+            "subject": session.get("subject", "general"),
+            "questions": questions,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.sessions.update_one({"id": session_id}, {"$set": {"quiz": quiz}})
+        return quiz
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Quiz generation error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate quiz. Please try again.")
 
 @api_router.get("/")
 async def root():

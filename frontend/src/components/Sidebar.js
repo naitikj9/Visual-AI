@@ -44,7 +44,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
             </svg>
           </div>
           <div>
-            <h1 className="font-bold text-base tracking-tight leading-none" style={{ fontFamily: 'Manrope, sans-serif' }} data-testid="app-title">
+            <h1 className="font-display font-bold text-base tracking-tight leading-none" data-testid="app-title">
               Visual<span className="text-primary">AI</span>
             </h1>
             <p className="text-[10px] text-muted-foreground mt-0.5">Academic Assistant</p>
@@ -52,7 +52,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
         </div>
         <Button
           onClick={onNewChat}
-          className="w-full justify-center gap-2 rounded-xl h-10 font-semibold shadow-sm transition-all duration-200 active:scale-[0.98]"
+          className="w-full justify-center gap-2 rounded-xl h-10 font-semibold shadow-md shadow-primary/20 transition-all duration-200 active:scale-[0.98]"
           data-testid="new-chat-btn"
         >
           <Plus className="h-4 w-4" />

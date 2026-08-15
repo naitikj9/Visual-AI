@@ -16,7 +16,7 @@ export default function SubjectPicker({ open, onClose, onSelect }) {
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md p-0 overflow-hidden" data-testid="subject-picker-dialog">
         <div className="px-6 pt-6 pb-2">
-          <DialogTitle className="text-lg font-bold" style={{ fontFamily: 'Manrope, sans-serif' }} data-testid="subject-picker-title">
+          <DialogTitle className="font-display text-lg font-bold" data-testid="subject-picker-title">
             Choose a Subject
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground mt-1">

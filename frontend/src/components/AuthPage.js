@@ -3,7 +3,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, Loader2, ArrowRight, Mic, FileDown, ListChecks } from "lucide-react";
+
+const FEATURES = [
+  { icon: Mic, text: "Ask questions with your voice" },
+  { icon: ListChecks, text: "Generate quizzes from any material" },
+  { icon: FileDown, text: "Export & share your study sessions" },
+];
 
 export default function AuthPage() {
   const { login, register } = useAuth();
@@ -46,35 +52,36 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4" data-testid="auth-page">
-      <div className="w-full max-w-sm animate-fade-in-up">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary shadow-lg shadow-primary/20 mb-4">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
+    <div className="min-h-screen grid lg:grid-cols-2 bg-background" data-testid="auth-page">
+      {/* Left — form */}
+      <div className="flex items-center justify-center p-6">
+        <div className="w-full max-w-sm animate-fade-in-up">
+          {/* Logo */}
+          <div className="mb-10">
+            <div className="inline-flex items-center gap-3 mb-6">
+              <div className="flex items-center justify-center h-11 w-11 rounded-2xl bg-primary shadow-lg shadow-primary/25">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </div>
+              <span className="font-display text-2xl font-extrabold tracking-tight" data-testid="auth-title">
+                Visual<span className="text-primary">AI</span>
+              </span>
+            </div>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-balance">
+              {isLogin ? "Welcome back" : "Start learning smarter"}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+              {isLogin
+                ? "Sign in to continue your study sessions."
+                : "Create your account — your personal AI tutor awaits."}
+            </p>
           </div>
-          <h1
-            className="text-3xl font-extrabold tracking-tight"
-            style={{ fontFamily: "Manrope, sans-serif" }}
-            data-testid="auth-title"
-          >
-            Visual<span className="text-primary">AI</span>
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1.5">
-            {isLogin ? "Sign in to continue" : "Create your account"}
-          </p>
-        </div>
 
-        {/* Form card */}
-        <div className="rounded-2xl border bg-card p-6 shadow-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-sm font-medium">
-                Email
-              </Label>
+              <Label htmlFor="email" className="text-sm font-medium">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -83,14 +90,13 @@ export default function AuthPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={loading}
                 autoFocus
+                className="h-11 rounded-xl"
                 data-testid="auth-email-input"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm font-medium">
-                Password
-              </Label>
+              <Label htmlFor="password" className="text-sm font-medium">Password</Label>
               <div className="relative">
                 <Input
                   id="password"
@@ -99,7 +105,7 @@ export default function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}
-                  className="pr-10"
+                  className="pr-10 h-11 rounded-xl"
                   data-testid="auth-password-input"
                 />
                 <button
@@ -123,7 +129,7 @@ export default function AuthPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-11 rounded-xl font-semibold gap-2 transition-all duration-200 active:scale-[0.98]"
+              className="w-full h-11 rounded-xl font-semibold gap-2 transition-all duration-200 active:scale-[0.98] shadow-md shadow-primary/20"
               data-testid="auth-submit-btn"
             >
               {loading ? (
@@ -137,7 +143,7 @@ export default function AuthPage() {
             </Button>
           </form>
 
-          <div className="mt-5 text-center">
+          <div className="mt-6 text-center">
             <p className="text-sm text-muted-foreground">
               {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
               <button
@@ -148,6 +154,34 @@ export default function AuthPage() {
                 {isLogin ? "Sign Up" : "Sign In"}
               </button>
             </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right — visual panel */}
+      <div className="hidden lg:block relative overflow-hidden" data-testid="auth-visual-panel">
+        <img
+          src="https://images.pexels.com/photos/31390421/pexels-photo-31390421.jpeg?auto=compress&cs=tinysrgb&w=1400"
+          alt="Library"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
+        <div className="absolute bottom-0 left-0 right-0 p-12">
+          <h2 className="font-display text-3xl font-bold text-white tracking-tight text-balance leading-tight">
+            Upload. Ask. Understand.
+          </h2>
+          <p className="text-white/70 text-sm mt-3 max-w-md leading-relaxed">
+            Snap a photo of any problem — get structured, in-depth explanations from your AI tutor.
+          </p>
+          <div className="mt-6 space-y-2.5">
+            {FEATURES.map(({ icon: Icon, text }) => (
+              <div key={text} className="flex items-center gap-2.5 text-white/85 text-sm">
+                <span className="flex items-center justify-center h-6 w-6 rounded-lg bg-white/15 backdrop-blur-sm">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                {text}
+              </div>
+            ))}
           </div>
         </div>
       </div>

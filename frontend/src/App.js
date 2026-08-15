@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import Layout from "@/components/Layout";
 import AuthPage from "@/components/AuthPage";
+import SharedView from "@/components/SharedView";
 import { Loader2 } from "lucide-react";
 
 function ProtectedRoute({ children }) {
@@ -38,6 +39,7 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<AuthRoute />} />
+            <Route path="/share/:shareId" element={<SharedView />} />
             <Route path="/*" element={<ProtectedRoute><Layout /></ProtectedRoute>} />
           </Routes>
         </BrowserRouter>

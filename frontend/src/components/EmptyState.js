@@ -17,8 +17,7 @@ export default function EmptyState({ onNewChat, subjects }) {
       <div className="max-w-lg text-center animate-fade-in-up">
         {/* Title + description */}
         <h1
-          className="text-4xl font-extrabold tracking-tight sm:text-5xl text-foreground"
-          style={{ fontFamily: 'Manrope, sans-serif' }}
+          className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl text-foreground text-balance"
           data-testid="hero-title"
         >
           Visual<span className="text-primary">AI</span>

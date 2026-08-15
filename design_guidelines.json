@@ -1,165 +1,116 @@
 {
-  "identity": {
-    "name": "E1_VisualAI",
-    "archetype": "Swiss Utility",
-    "vibe": "Precision, Clarity, Intelligent, Tool-First",
-    "principles": [
-      "Content is King: The user's image is the hero. UI recedes.",
-      "Swiss Precision: High contrast, strict grids, legible typography.",
-      "Functional Animation: Motion indicates state, not decoration.",
-      "Density where it matters: Chat is dense, Image view is expansive."
-    ]
-  },
+  "theme": "light_and_dark_supported",
+  "archetype": "SOFT_UTILITY_SWISS_CONTRAST",
   "typography": {
-    "fonts": {
-      "heading": {
-        "family": "Manrope, sans-serif",
-        "weights": ["600", "700"],
-        "usage": "Page titles, Section headers, Modal titles"
-      },
-      "body": {
-        "family": "Inter, -apple-system, sans-serif",
-        "weights": ["400", "500"],
-        "usage": "Chat messages, Inputs, Sidebar items"
-      },
-      "code": {
-        "family": "JetBrains Mono, monospace",
-        "weights": ["400"],
-        "usage": "Code snippets, System logs, IDs"
-      }
+    "font_families": {
+      "headings": "Outfit, sans-serif",
+      "body": "IBM Plex Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace"
     },
-    "scale": {
-      "h1": "text-4xl font-bold tracking-tight lg:text-5xl",
-      "h2": "text-3xl font-semibold tracking-tight",
-      "h3": "text-2xl font-semibold tracking-tight",
-      "p": "text-base leading-7",
-      "small": "text-sm font-medium leading-none"
-    }
+    "rules": [
+      "No generic sans for headings (Banned: Inter, Roboto).",
+      "Tight letter spacing on headings (>32px): `tracking-tight`.",
+      "Body text should use `leading-relaxed` for readability.",
+      "Use `text-balance` on multi-line headings."
+    ]
   },
   "colors": {
-    "light": {
-      "background": "#ffffff",
-      "foreground": "#0f172a",
-      "card": "#ffffff",
-      "card_foreground": "#0f172a",
-      "popover": "#ffffff",
-      "popover_foreground": "#0f172a",
-      "primary": "#004EEB",
-      "primary_foreground": "#ffffff",
-      "secondary": "#f1f5f9",
-      "secondary_foreground": "#0f172a",
-      "muted": "#f8fafc",
-      "muted_foreground": "#64748b",
-      "accent": "#f1f5f9",
-      "accent_foreground": "#0f172a",
-      "destructive": "#ef4444",
-      "destructive_foreground": "#ffffff",
-      "border": "#e2e8f0",
-      "input": "#e2e8f0",
-      "ring": "#004EEB"
+    "primary": "Vibrant Cobalt (#0047FF)",
+    "light_mode": {
+      "background": "#F9F9F8",
+      "surface": "#FFFFFF",
+      "border": "#E5E5E5",
+      "text_primary": "#0A0A0A",
+      "text_secondary": "#525252"
     },
-    "dark": {
-      "background": "#09090b",
-      "foreground": "#f8fafc",
-      "card": "#09090b",
-      "card_foreground": "#f8fafc",
-      "popover": "#09090b",
-      "popover_foreground": "#f8fafc",
-      "primary": "#3b82f6",
-      "primary_foreground": "#ffffff",
-      "secondary": "#1e293b",
-      "secondary_foreground": "#f8fafc",
-      "muted": "#1e293b",
-      "muted_foreground": "#94a3b8",
-      "accent": "#1e293b",
-      "accent_foreground": "#f8fafc",
-      "destructive": "#7f1d1d",
-      "destructive_foreground": "#f8fafc",
-      "border": "#1e293b",
-      "input": "#1e293b",
-      "ring": "#1d4ed8"
+    "dark_mode": {
+      "background": "#09090B",
+      "surface": "#18181B",
+      "border": "#27272A",
+      "text_primary": "#FAFAFA",
+      "text_secondary": "#A1A1AA"
     }
   },
-  "layout": {
-    "spacing": {
-      "container_padding": "p-6 md:p-8 lg:p-12",
-      "section_gap": "gap-8",
-      "item_gap": "gap-4"
-    },
-    "grid": {
-      "dashboard": "grid grid-cols-1 md:grid-cols-[280px_1fr] h-screen overflow-hidden",
-      "card_grid": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-    },
-    "structure": {
-      "sidebar": "hidden md:flex flex-col w-[280px] border-r bg-muted/30",
-      "main": "flex-1 flex flex-col h-full overflow-hidden relative",
-      "chat_container": "flex-1 overflow-y-auto p-4 md:p-6 space-y-6 scroll-smooth",
-      "input_area": "p-4 border-t bg-background/80 backdrop-blur-sm sticky bottom-0 z-10"
-    }
+  "visual_enhancers": {
+    "surfaces": [
+      "Glassmorphism for Header: `backdrop-blur-xl bg-white/70 dark:bg-black/60 border-b border-border shadow-sm`",
+      "Flat solid surfaces for Chat Cards: `bg-card border border-border shadow-sm`"
+    ],
+    "shadows": "Use soft layered shadows `shadow-sm` on input. No heavy drop shadows.",
+    "borders": "1px crisp borders. `border-border`."
+  },
+  "layouts": {
+    "app_structure": "2-pane layout: 260px fixed left sidebar + flex-1 main chat area.",
+    "chat_stream": "Max width 800px, centered (`mx-auto`), generous vertical padding (`py-8`).",
+    "quiz_dashboard": "High Density Grid: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3` for quiz metrics and question cards.",
+    "composer": "Docked at bottom, absolute or fixed positioning with gradient fade at top to mask scrolling text."
   },
   "components": {
-    "button": {
-      "default": "rounded-md font-medium transition-all duration-200 active:scale-95",
-      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
-      "ghost": "hover:bg-accent hover:text-accent-foreground",
-      "outline": "border border-input bg-background hover:bg-accent hover:text-accent-foreground"
+    "ChatComposer": {
+      "design": "Pill-shaped or highly rounded rectangle (`rounded-2xl` or `rounded-3xl`), floating slightly above bottom edge (`mb-6`). Contains: attachment icon, auto-resizing textarea, mic icon, send icon.",
+      "voice_state": "When recording, replace input with a pulsating UI (framer-motion). Add a 'Stop/Send' button."
     },
-    "card": {
-      "style": "rounded-lg border bg-card text-card-foreground shadow-sm",
-      "header": "flex flex-col space-y-1.5 p-6",
-      "content": "p-6 pt-0"
+    "MessageBubble": {
+      "user": "Right-aligned, primary brand color background, white text. Rounded corners except bottom-right.",
+      "assistant": "Left-aligned, surface background (`bg-card`), 1px border. Rounded corners except bottom-left."
     },
-    "input": {
-      "style": "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    "ImageLightbox": {
+      "design": "Full screen overlay (`fixed inset-0 z-50 bg-black/90 backdrop-blur-sm`). Image centered, max 90vh."
     },
-    "chat_bubble": {
-      "user": "bg-primary text-primary-foreground ml-auto max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2",
-      "ai": "bg-muted text-foreground mr-auto max-w-[85%] rounded-2xl rounded-tl-sm px-4 py-2 border border-border/50"
+    "QuizView": {
+      "design": "Full screen Sheet or Modal. Renders questions as Shadcn Cards. Use distinct styles for selected vs correct/incorrect answers."
+    },
+    "TopNavigation": {
+      "design": "Sticky top-0, glassmorphism. Contains Subject Picker (Select), Share button, and Export PDF button."
     }
   },
-  "visual_assets": {
-    "logo_style": "font-bold text-xl tracking-tighter flex items-center gap-2",
-    "empty_state_image": "https://images.unsplash.com/photo-1767347406710-ba6e600c3ce1?crop=entropy&cs=srgb&fm=jpg&q=85",
-    "icons": "Lucide React (e.g., MessageSquare, Image, Upload, History, Plus, Settings, ChevronRight)"
-  },
   "motion": {
-    "transition_base": "transition-all duration-200 ease-out",
-    "hover_lift": "hover:-translate-y-0.5 hover:shadow-md",
-    "fade_in": "animate-in fade-in zoom-in-95 duration-300",
-    "slide_in": "animate-in slide-in-from-left-2 duration-300"
-  },
-  "accessibility": {
-    "contrast_check": "Ensure primary blue #004EEB is used with white text. Use darker slate #64748b for muted text on white.",
-    "focus_states": "All interactive elements must have visible focus rings.",
-    "aria_labels": "Buttons with icons only must have aria-label."
-  },
-  "universal_guidelines": [
-    "Do NOT use gradients for backgrounds. Keep it flat and clean.",
-    "Use 'Inter' for all UI text to ensure readability.",
-    "Ensure the Chat Input is always visible and accessible.",
-    "Images uploaded by users should have a 'lightbox' or 'zoom' modal feature.",
-    "Sidebar should collapse on mobile to a drawer/sheet.",
-    "Use skeleton loaders instead of spinners for initial data fetching.",
-    "Toasts must be used for success/error feedback (Sonner)."
-  ],
-  "instructions_to_main_agent": {
-    "setup": "Ensure 'lucide-react', 'clsx', 'tailwind-merge' are used. 'sonner' is already installed.",
-    "pages": [
-      {
-        "name": "Layout",
-        "path": "/app/frontend/src/components/Layout.js",
-        "description": "Main app shell with Sidebar and Mobile Nav."
-      },
-      {
-        "name": "Home/Landing",
-        "path": "/app/frontend/src/pages/Home.js",
-        "description": "Welcome screen. Use the 'empty_state_image' here. Call to action: 'Upload Image' or 'New Chat'."
-      },
-      {
-        "name": "ChatInterface",
-        "path": "/app/frontend/src/pages/Chat.js",
-        "description": "Split view: Image Preview (Top/Left) + Chat Thread (Bottom/Right). Floating Input bar."
-      }
+    "rules": [
+      "Animate message bubbles in: `opacity-0 translate-y-2` to `opacity-100 translate-y-0`.",
+      "Pulse animation on Voice Recording mic icon.",
+      "Smooth layout transitions (framer-motion) for the composer state changes."
     ]
-  }
+  },
+  "accessibility": [
+    "Minimum 4.5:1 contrast ratio for normal text.",
+    "Use Radix/Shadcn primitives for keyboard navigation.",
+    "Add `aria-live=\"polite\"` to chat stream for screen readers.",
+    "Include `data-testid` on all interactive elements (e.g., `data-testid=\"voice-input-button\"`)."
+  ],
+  "libraries": [
+    "framer-motion",
+    "lucide-react",
+    "tailwind-merge",
+    "clsx"
+  ],
+  "image_urls": {
+    "auth_background": {
+      "url": "https://images.pexels.com/photos/31390421/pexels-photo-31390421.jpeg",
+      "description": "Spacious library interior to be used as a split-screen image for the login/register Auth page."
+    },
+    "empty_state": {
+      "url": "https://images.pexels.com/photos/7057/desk-office-computer-imac.jpg",
+      "description": "Minimalist home office workspace for empty state background or illustration placeholder."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Implement the UI using React, Tailwind CSS, and Shadcn UI components.",
+    "Prioritize the `ChatInterface`, `ChatComposer` with Voice UI, `QuizView`, and `TopNavigation`.",
+    "Do NOT use HTML `<select>` or native dialogs. Use Shadcn `Select`, `Dialog`, or `Sheet`.",
+    "Use framer-motion for micro-interactions, especially the recording state in the composer.",
+    "Ensure `data-testid` is added to buttons and key components.",
+    "Make the Chat UI responsive: Sidebar should become a hamburger menu on mobile (Shadcn `Sheet`).",
+    "For Export as PDF, you can mock the functionality or use `react-to-pdf` / `window.print()`.",
+    "For Share Session, mock the generation of a link and show a copy to clipboard toast (`sonner`).",
+    "Quiz generation UI should present 3-5 mocked questions in a nice card layout."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "You MUST NOT apply universal transition. Eg: `transition: all`.",
+    "You MUST NOT center align the app container, ie do not add `.App { text-align: center; }` in the css file.",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations.",
+    "NEVER use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions.",
+    "Use `sonner` for toasts.",
+    "Prioritize using pre-existing components from src/components/ui when applicable."
+  ]
 }

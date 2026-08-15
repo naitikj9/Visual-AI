@@ -106,7 +106,7 @@ export default function MessageBubble({ message }) {
         data-testid={`message-bubble-${message.role}`}
       >
         {isUser ? (
-          <p>{message.text}</p>
+          <p className="leading-relaxed">{message.text}</p>
         ) : (
           <div className="ai-message-content">
             <ReactMarkdown

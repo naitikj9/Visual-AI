@@ -9,7 +9,7 @@ import json
 from datetime import datetime
 
 # Use the public API endpoint
-BASE_URL = "https://smart-image-ask.preview.emergentagent.com/api"
+BASE_URL = "https://rebase-deploy.preview.emergentagent.com/api"
 
 class VisualAITester:
     def __init__(self):
