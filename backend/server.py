@@ -625,9 +625,22 @@ async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
     ).sort("created_at", -1).to_list(200)
     if attempts:
         pcts = [a["percentage"] for a in attempts]
-        stats = {"total_attempts": len(attempts), "average": round(sum(pcts) / len(pcts)), "best": max(pcts)}
+        by_subject = {}
+        for a in attempts:
+            by_subject.setdefault(a.get("subject", "general"), []).append(a["percentage"])
+        subject_stats = [
+            {"subject": s, "attempts": len(p), "average": round(sum(p) / len(p)), "best": max(p)}
+            for s, p in by_subject.items()
+        ]
+        subject_stats.sort(key=lambda x: x["average"])
+        stats = {
+            "total_attempts": len(attempts),
+            "average": round(sum(pcts) / len(pcts)),
+            "best": max(pcts),
+            "subjects": subject_stats,
+        }
     else:
-        stats = {"total_attempts": 0, "average": 0, "best": 0}
+        stats = {"total_attempts": 0, "average": 0, "best": 0, "subjects": []}
     return {"attempts": attempts, "stats": stats}
 
 @api_router.get("/")

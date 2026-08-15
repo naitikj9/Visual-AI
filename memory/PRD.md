@@ -44,7 +44,7 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 - **NEW** POST /api/transcribe — Whisper voice transcription (multipart audio, auth)
 - **NEW** POST /api/sessions/{id}/share — returns idempotent share_id; GET /api/shared/{share_id} — public read-only
 - **NEW** POST /api/sessions/{id}/quiz — GPT-4o generates 5 MCQs (JSON validated, cached); GET returns cached quiz
-- **NEW** POST /api/quiz-attempts — record quiz score (validated); GET /api/quiz-attempts — attempts + stats (total/average/best)
+- **NEW** POST /api/quiz-attempts — record quiz score (validated); GET /api/quiz-attempts — attempts + stats (total/average/best + per-subject breakdown sorted weakest-first)
 
 ## What's Been Implemented
 - (earlier) MVP: auth, sessions, image upload, GPT-4o structured tutoring (DSA/DBMS), markdown/code rendering
@@ -64,6 +64,8 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Fixed dormant null-pointer bug in /app/frontend/plugins/visual-edits/babel-metadata-plugin.js (line ~936) that broke webpack build
   - Fixed nested-button hydration warning in MessageBubble CopyButton
   - E2E testing passed (iteration_7.json: 7/7 backend, 100% frontend)
+- **June 2026 (feature iteration 3)**:
+  - Weak Topic Insights: per-subject stats in GET /api/quiz-attempts (subjects[] sorted by average asc); "Focus Areas" section in Quiz History with weakest-topic callout, color-coded subject bars, "Needs revision" badge, and "Revise now" button that opens a new chat in that subject (verified via curl + screenshot)
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")

@@ -198,7 +198,7 @@ export default function Layout() {
         </div>
 
         {showQuizHistory ? (
-          <QuizHistory />
+          <QuizHistory onRevise={(subject) => createSession(subject)} />
         ) : activeSession ? (
           <ChatInterface
             session={activeSession}
