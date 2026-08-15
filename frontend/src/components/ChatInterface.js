@@ -1,27 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import apiClient from "@/lib/api";
-import {
-  Send, Loader2, ZoomIn, Upload, BookOpen, ChevronDown, Code, Database, Brain, Cpu, Wifi, X,
-  Mic, Check, Share2, FileDown, ListChecks,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ZoomIn } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import MessageBubble from "@/components/MessageBubble";
 import ImageLightbox from "@/components/ImageLightbox";
 import QuizView from "@/components/QuizView";
 import PdfExportView from "@/components/PdfExportView";
-
-const SUBJECT_ICONS = {
-  general: BookOpen, dsa: Code, dbms: Database, ml: Brain, os: Cpu, cn: Wifi,
-};
+import ChatTopBar, { SUBJECT_ICONS } from "@/components/ChatTopBar";
+import Composer from "@/components/Composer";
 
 const SUBJECT_PLACEHOLDERS = {
   general: "Ask any academic question...",
@@ -54,11 +41,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [stagedImage, setStagedImage] = useState(null);
-  // Voice input
-  const [recording, setRecording] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
-  const [recSeconds, setRecSeconds] = useState(0);
-  // Feature panels
   const [quizOpen, setQuizOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -67,16 +49,10 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
   const inputRef = useRef(null);
   const fileRef = useRef(null);
   const exportRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const chunksRef = useRef([]);
-  const cancelledRef = useRef(false);
-  const timerRef = useRef(null);
 
-  const scrollToBottom = () => {
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => { scrollToBottom(); }, [session?.messages]);
+  }, [session?.messages]);
 
   useEffect(() => {
     setStagedImage(null);
@@ -84,7 +60,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     setTimeout(() => inputRef.current?.focus(), 300);
   }, [session?.id]);
 
-  // --- Image handling ---
   const processFile = (file) => {
     if (!ACCEPTED_TYPES.includes(file.type)) {
       toast.error("Please upload a JPEG, PNG, or WebP image");
@@ -122,67 +97,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  // --- Voice input ---
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
-      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-      chunksRef.current = [];
-      cancelledRef.current = false;
-      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        clearInterval(timerRef.current);
-        setRecording(false);
-        setRecSeconds(0);
-        if (cancelledRef.current) return;
-        const blob = new Blob(chunksRef.current, { type: mime || "audio/webm" });
-        if (blob.size < 800) {
-          toast.error("Recording too short — try again");
-          return;
-        }
-        setTranscribing(true);
-        try {
-          const fd = new FormData();
-          fd.append("file", blob, "voice.webm");
-          const res = await apiClient.post("/transcribe", fd);
-          const text = (res.data.text || "").trim();
-          if (text) {
-            setQuestion((prev) => (prev ? prev + " " : "") + text);
-          } else {
-            toast.error("Couldn't hear anything — try again");
-          }
-        } catch (err) {
-          toast.error(err.response?.data?.detail || "Transcription failed");
-        } finally {
-          setTranscribing(false);
-          setTimeout(() => inputRef.current?.focus(), 100);
-        }
-      };
-      mediaRecorderRef.current = mr;
-      mr.start();
-      setRecording(true);
-      setRecSeconds(0);
-      timerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
-    } catch {
-      toast.error("Microphone access denied — allow it in your browser settings");
-    }
-  };
-
-  const stopRecording = (cancel = false) => {
-    cancelledRef.current = cancel;
-    const mr = mediaRecorderRef.current;
-    if (mr && mr.state !== "inactive") mr.stop();
-  };
-
-  useEffect(() => () => {
-    clearInterval(timerRef.current);
-    const mr = mediaRecorderRef.current;
-    if (mr && mr.state !== "inactive") { cancelledRef.current = true; mr.stop(); }
-  }, []);
-
-  // --- Share ---
   const handleShare = async () => {
     setSharing(true);
     try {
@@ -197,7 +111,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     }
   };
 
-  // --- Export PDF ---
   const handleExportPdf = () => {
     if (!(session.messages || []).length) {
       toast.error("Nothing to export yet — ask a question first");
@@ -233,7 +146,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     return () => clearTimeout(t);
   }, [exporting, session]);
 
-  // --- Ask ---
   const handleAsk = async (e) => {
     e.preventDefault();
     if (!question.trim() || sending) return;
@@ -260,102 +172,22 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
   const imageSrc = hasImage ? `data:${session.image_mime || 'image/jpeg'};base64,${session.image_base64}` : null;
   const showImageInChat = hasImage && !stagedImage && messages.length > 0;
   const currentSubject = subjects.find(s => s.id === session.subject) || { id: "dsa", name: "DSA" };
-  const SubjectIcon = SUBJECT_ICONS[currentSubject.id] || BookOpen;
+  const SubjectIcon = SUBJECT_ICONS[currentSubject.id] || SUBJECT_ICONS.general;
   const hasContent = serverMessages.length > 0 || hasImage;
-
-  const formatTimer = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   return (
     <div className="flex flex-col h-full overflow-hidden" data-testid="chat-interface">
-      {/* Top bar — glass, subject + actions */}
-      <div className="border-b bg-background/70 backdrop-blur-xl px-4 py-2 flex items-center justify-between gap-2" data-testid="chat-top-bar">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-full text-xs font-semibold" data-testid="subject-selector-btn">
-              <SubjectIcon className="h-3.5 w-3.5 text-primary" />
-              {currentSubject.name}
-              <ChevronDown className="h-3 w-3 opacity-50" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56 max-h-80 overflow-y-auto rounded-xl" data-testid="subject-dropdown">
-            {subjects.map((sub) => {
-              const Icon = SUBJECT_ICONS[sub.id] || BookOpen;
-              const isActive = sub.active !== false;
-              return (
-                <DropdownMenuItem
-                  key={sub.id}
-                  onClick={() => isActive && onUpdateSubject(session.id, sub.id)}
-                  disabled={!isActive}
-                  className={`rounded-lg ${session.subject === sub.id ? "bg-accent font-medium" : ""} ${!isActive ? "opacity-50 cursor-not-allowed" : ""}`}
-                  data-testid={`subject-option-${sub.id}`}
-                >
-                  <div className="flex items-center gap-2.5 w-full">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{sub.name}</p>
-                      <p className="text-[10px] text-muted-foreground">{sub.desc}</p>
-                    </div>
-                    {!isActive && <span className="text-[9px] text-muted-foreground/50 font-medium">Soon</span>}
-                  </div>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <ChatTopBar
+        subjects={subjects}
+        currentSubject={currentSubject}
+        onSelectSubject={(id) => onUpdateSubject(session.id, id)}
+        onQuiz={() => hasContent ? setQuizOpen(true) : toast.error("Ask a question or upload an image first")}
+        onShare={handleShare}
+        onExport={handleExportPdf}
+        sharing={sharing}
+        exporting={exporting}
+      />
 
-        {/* Right actions: Quiz / Share / Export */}
-        <div className="flex items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => hasContent ? setQuizOpen(true) : toast.error("Ask a question or upload an image first")}
-                className="h-8 gap-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:border-primary/50 hover:text-primary"
-                data-testid="quiz-btn"
-              >
-                <ListChecks className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Quiz Me</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Generate a quiz from this session</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleShare}
-                disabled={sharing}
-                className="h-8 gap-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:border-primary/50 hover:text-primary"
-                data-testid="share-btn"
-              >
-                {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">Share</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Copy a public share link</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportPdf}
-                disabled={exporting}
-                className="h-8 gap-1.5 rounded-full text-xs font-semibold transition-all duration-200 hover:border-primary/50 hover:text-primary"
-                data-testid="export-pdf-btn"
-              >
-                {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">PDF</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Export chat as PDF</TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* Chat messages area */}
       <ScrollArea className="flex-1">
         <div className="max-w-3xl mx-auto p-4 md:p-6 space-y-5" aria-live="polite">
           {showImageInChat && (
@@ -423,148 +255,35 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
         </div>
       </ScrollArea>
 
-      {/* Bottom composer */}
-      <div className="bg-gradient-to-t from-background via-background to-transparent pt-2" data-testid="input-area">
-        <div className="max-w-3xl mx-auto px-3 md:px-4 pb-4">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleFileChange}
+        className="hidden"
+        data-testid="file-input"
+      />
 
-          {stagedImage && (
-            <div className="pt-1 pb-2 animate-fade-in-up" data-testid="staged-image-preview">
-              <div className="inline-flex items-start gap-2 rounded-xl border bg-card p-2 shadow-sm">
-                <img
-                  src={stagedImage.dataUrl}
-                  alt="Staged"
-                  className="h-16 w-16 object-cover rounded-lg border"
-                  data-testid="staged-image-thumb"
-                />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] text-muted-foreground">Image ready to send</span>
-                  <button
-                    onClick={() => setStagedImage(null)}
-                    className="inline-flex items-center gap-1 text-[11px] text-destructive hover:text-destructive/80 transition-colors"
-                    data-testid="remove-staged-image-btn"
-                  >
-                    <X className="h-3 w-3" /> Remove
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+      <Composer
+        question={question}
+        setQuestion={setQuestion}
+        onSubmit={handleAsk}
+        sending={sending}
+        uploading={uploading}
+        stagedImage={stagedImage}
+        onRemoveStagedImage={() => setStagedImage(null)}
+        onPickFile={() => fileRef.current?.click()}
+        hasImage={hasImage}
+        placeholder={stagedImage ? "Ask about this image..." : (SUBJECT_PLACEHOLDERS[currentSubject.id] || "Type your question...")}
+        inputRef={inputRef}
+      />
 
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleFileChange}
-            className="hidden"
-            data-testid="file-input"
-          />
-
-          <form onSubmit={handleAsk} data-testid="ask-form">
-            <div className={`flex items-center gap-1.5 rounded-2xl border bg-card px-3 shadow-sm transition-colors duration-200 input-glow ${recording ? "border-destructive/50 rec-ring" : "focus-within:border-primary/40"}`}>
-              {recording ? (
-                /* Recording state */
-                <div className="flex items-center gap-3 flex-1 h-14 animate-fade-in" data-testid="recording-ui">
-                  <span className="rec-dot h-3 w-3 rounded-full bg-destructive shrink-0" />
-                  <span className="text-sm font-semibold tabular-nums text-destructive" data-testid="recording-timer">{formatTimer(recSeconds)}</span>
-                  <div className="flex items-end gap-1 h-5">
-                    <span className="wave-bar" /><span className="wave-bar" /><span className="wave-bar" /><span className="wave-bar" /><span className="wave-bar" />
-                  </div>
-                  <span className="text-xs text-muted-foreground hidden sm:block">Listening… speak your question</span>
-                  <div className="flex-1" />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => stopRecording(true)}
-                        className="p-2 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        data-testid="cancel-recording-btn"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>Cancel</TooltipContent>
-                  </Tooltip>
-                  <Button
-                    type="button"
-                    size="icon"
-                    onClick={() => stopRecording(false)}
-                    className="h-9 w-9 rounded-xl shrink-0 transition-transform duration-200 active:scale-90"
-                    data-testid="stop-recording-btn"
-                  >
-                    <Check className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : transcribing ? (
-                /* Transcribing state */
-                <div className="flex items-center gap-3 flex-1 h-14 animate-fade-in" data-testid="transcribing-ui">
-                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                  <span className="text-sm text-muted-foreground">Transcribing your voice…</span>
-                </div>
-              ) : (
-                /* Normal state */
-                <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => fileRef.current?.click()}
-                        disabled={uploading}
-                        className={`p-2 rounded-xl transition-colors ${stagedImage ? 'bg-accent text-primary' : 'hover:bg-muted text-muted-foreground hover:text-foreground'}`}
-                        data-testid="inline-upload-btn"
-                      >
-                        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{stagedImage || hasImage ? "Replace image" : "Attach image"}</TooltipContent>
-                  </Tooltip>
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder={stagedImage ? "Ask about this image..." : (SUBJECT_PLACEHOLDERS[currentSubject.id] || "Type your question...")}
-                    className="flex-1 h-14 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
-                    data-testid="question-input"
-                    autoFocus
-                  />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={startRecording}
-                        className="p-2 rounded-xl hover:bg-accent text-muted-foreground hover:text-primary transition-colors"
-                        data-testid="voice-input-btn"
-                      >
-                        <Mic className="h-4 w-4" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>Ask with your voice</TooltipContent>
-                  </Tooltip>
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!question.trim() || sending}
-                    className="h-9 w-9 rounded-xl shrink-0 transition-transform duration-200 active:scale-90"
-                    data-testid="send-btn"
-                  >
-                    {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  </Button>
-                </>
-              )}
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Lightbox */}
       {hasImage && imageSrc && (
         <ImageLightbox open={lightboxOpen} onClose={() => setLightboxOpen(false)} imageSrc={imageSrc} />
       )}
 
-      {/* Quiz dialog */}
       <QuizView open={quizOpen} onClose={setQuizOpen} sessionId={session.id} />
 
-      {/* Off-screen PDF export view */}
       {exporting && (
         <div style={{ position: "fixed", left: "-10000px", top: 0 }} aria-hidden="true">
           <PdfExportView session={session} subjectName={currentSubject.name} innerRef={exportRef} />

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Request, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -31,7 +31,7 @@ JWT_EXPIRY_HOURS = int(os.environ['JWT_EXPIRY_HOURS'])
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -52,9 +52,24 @@ def create_token(user_id: str, email: str) -> str:
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+def set_auth_cookie(response: Response, token: str):
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=JWT_EXPIRY_HOURS * 3600,
+        path="/",
+    )
+
+async def get_current_user(request: Request, credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> dict:
+    # httpOnly cookie is the primary auth transport; Bearer header kept for API tests
+    token = credentials.credentials if credentials else request.cookies.get("access_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         user_id = payload.get("sub")
         email = payload.get("email")
         if not user_id:
@@ -74,7 +89,7 @@ class AuthLogin(BaseModel):
 
 # --- Auth Endpoints ---
 @api_router.post("/auth/register")
-async def register(data: AuthRegister):
+async def register(data: AuthRegister, response: Response):
     email = data.email.strip().lower()
     if not email or not data.password:
         raise HTTPException(status_code=400, detail="Email and password are required")
@@ -94,17 +109,24 @@ async def register(data: AuthRegister):
     })
 
     token = create_token(user_id, email)
+    set_auth_cookie(response, token)
     return {"token": token, "user": {"id": user_id, "email": email}}
 
 @api_router.post("/auth/login")
-async def login(data: AuthLogin):
+async def login(data: AuthLogin, response: Response):
     email = data.email.strip().lower()
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(data.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     token = create_token(user["id"], user["email"])
+    set_auth_cookie(response, token)
     return {"token": token, "user": {"id": user["id"], "email": user["email"]}}
+
+@api_router.post("/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie("access_token", path="/")
+    return {"status": "logged_out"}
 
 @api_router.get("/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
@@ -336,29 +358,7 @@ async def upload_image(session_id: str, data: ImageUpload, current_user: dict = 
     return {"status": "image_uploaded"}
 
 # --- Ask Question (image is optional) ---
-@api_router.post("/sessions/{session_id}/ask", response_model=MessageModel)
-async def ask_question(session_id: str, data: MessageCreate, current_user: dict = Depends(get_current_user)):
-    session = await db.sessions.find_one(
-        {"id": session_id, "user_id": current_user["user_id"]}, {"_id": 0}
-    )
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    # Save user message
-    user_msg = MessageModel(role="user", text=data.text)
-    await db.sessions.update_one(
-        {"id": session_id},
-        {"$push": {"messages": user_msg.model_dump()}}
-    )
-
-    existing_messages = session.get("messages", [])
-    subject = session.get("subject", "general")
-    is_first_question = len(existing_messages) == 0
-    system_message = SUBJECTS.get(subject, SUBJECTS["general"])
-
-    # For follow-up questions, switch to conversational mode
-    if not is_first_question:
-        system_message += """
+FOLLOWUP_MODE_SUFFIX = """
 
 IMPORTANT — FOLLOW-UP MODE:
 The student is continuing a conversation. This is NOT a new question — it is a follow-up to the previous discussion.
@@ -370,61 +370,68 @@ The student is continuing a conversation. This is NOT a new question — it is a
 - Reference the previous conversation naturally (e.g., "As I mentioned earlier...", "Building on the approach we discussed...").
 """
 
-    # Add image context
-    has_image = bool(session.get("image_base64"))
+def build_tutor_system_message(subject: str, is_first_question: bool, has_image: bool) -> str:
+    msg = SUBJECTS.get(subject, SUBJECTS["general"])
+    if not is_first_question:
+        msg += FOLLOWUP_MODE_SUFFIX
     if has_image:
-        system_message += "\n\nThe user has uploaded an image. Analyze it carefully when answering."
+        msg += "\n\nThe user has uploaded an image. Analyze it carefully when answering."
     elif is_first_question:
-        system_message += "\n\nThe user has not uploaded an image. If they reference one, remind them they can upload one."
+        msg += "\n\nThe user has not uploaded an image. If they reference one, remind them they can upload one."
+    return msg
+
+def build_conversation_prompt(existing_messages: List[dict], new_text: str) -> str:
+    context_parts = [
+        f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['text']}" for m in existing_messages[-8:]
+    ]
+    prompt = ""
+    if context_parts:
+        prompt = "Here is our conversation so far:\n\n" + "\n\n".join(context_parts) + "\n\n---\n\n"
+    return prompt + f"Student: {new_text}"
+
+async def append_message(session_id: str, msg: MessageModel):
+    await db.sessions.update_one(
+        {"id": session_id},
+        {"$push": {"messages": msg.model_dump()}, "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+
+@api_router.post("/sessions/{session_id}/ask", response_model=MessageModel)
+async def ask_question(session_id: str, data: MessageCreate, current_user: dict = Depends(get_current_user)):
+    session = await db.sessions.find_one(
+        {"id": session_id, "user_id": current_user["user_id"]}, {"_id": 0}
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    await append_message(session_id, MessageModel(role="user", text=data.text))
+
+    existing_messages = session.get("messages", [])
+    has_image = bool(session.get("image_base64"))
+    system_message = build_tutor_system_message(
+        session.get("subject", "general"), len(existing_messages) == 0, has_image
+    )
 
     try:
-        api_key = os.environ.get("EMERGENT_LLM_KEY")
-        if not api_key:
-            raise HTTPException(status_code=500, detail="LLM API key not configured")
-
         chat = LlmChat(
-            api_key=api_key,
-            session_id=f"visualai-{session_id}-{str(uuid.uuid4())[:8]}",
-            system_message=system_message
+            api_key=os.environ["EMERGENT_LLM_KEY"],
+            session_id=f"visualai-{session_id}-{uuid.uuid4().hex[:8]}",
+            system_message=system_message,
         )
         chat.with_model("openai", "gpt-4o")
 
-        # Build context from conversation history
-        context_parts = []
-        for msg in existing_messages[-8:]:
-            prefix = "Student" if msg["role"] == "user" else "Tutor"
-            context_parts.append(f"{prefix}: {msg['text']}")
-
-        full_prompt = ""
-        if context_parts:
-            full_prompt = "Here is our conversation so far:\n\n" + "\n\n".join(context_parts) + "\n\n---\n\n"
-        full_prompt += f"Student: {data.text}"
-
-        # Build message with or without image
-        file_contents = []
-        if has_image:
-            file_contents.append(ImageContent(image_base64=session["image_base64"]))
-
-        user_message = UserMessage(text=full_prompt, file_contents=file_contents if file_contents else None)
+        file_contents = [ImageContent(image_base64=session["image_base64"])] if has_image else None
+        user_message = UserMessage(
+            text=build_conversation_prompt(existing_messages, data.text),
+            file_contents=file_contents,
+        )
         response_text = await chat.send_message(user_message)
 
-        # Save assistant message
         assistant_msg = MessageModel(role="assistant", text=response_text)
-        await db.sessions.update_one(
-            {"id": session_id},
-            {
-                "$push": {"messages": assistant_msg.model_dump()},
-                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
-            }
-        )
+        await append_message(session_id, assistant_msg)
 
-        # Auto-generate title from first question
         if len(existing_messages) == 0:
             short_title = data.text[:50] + ("..." if len(data.text) > 50 else "")
-            await db.sessions.update_one(
-                {"id": session_id},
-                {"$set": {"title": short_title}}
-            )
+            await db.sessions.update_one({"id": session_id}, {"$set": {"title": short_title}})
 
         return assistant_msg
 
@@ -433,13 +440,7 @@ The student is continuing a conversation. This is NOT a new question — it is a
     except Exception as e:
         logger.error(f"AI processing error: {str(e)}")
         error_msg = MessageModel(role="assistant", text="Sorry, I encountered an error processing your request. Please try again.")
-        await db.sessions.update_one(
-            {"id": session_id},
-            {
-                "$push": {"messages": error_msg.model_dump()},
-                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
-            }
-        )
+        await append_message(session_id, error_msg)
         return error_msg
 
 # --- Voice Transcription (Whisper) ---
@@ -522,6 +523,31 @@ async def get_quiz(session_id: str, current_user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="No quiz generated yet")
     return quiz
 
+def parse_quiz_questions(response_text: str) -> List[dict]:
+    match = re.search(r"\{.*\}", response_text, re.DOTALL)
+    if not match:
+        raise ValueError("No JSON found in LLM response")
+    quiz_data = json.loads(match.group(0))
+    questions = []
+    for q in quiz_data.get("questions", []):
+        if (
+            isinstance(q.get("question"), str)
+            and isinstance(q.get("options"), list)
+            and len(q["options"]) == 4
+            and isinstance(q.get("correct_index"), int)
+            and 0 <= q["correct_index"] <= 3
+        ):
+            questions.append({
+                "id": str(uuid.uuid4()),
+                "question": q["question"],
+                "options": [str(o) for o in q["options"]],
+                "correct_index": q["correct_index"],
+                "explanation": str(q.get("explanation", "")),
+            })
+    if not questions:
+        raise ValueError("No valid questions parsed")
+    return questions
+
 @api_router.post("/sessions/{session_id}/quiz")
 async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict = Depends(get_current_user)):
     session = await db.sessions.find_one(
@@ -550,32 +576,10 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
         file_contents = [ImageContent(image_base64=session["image_base64"])] if has_image else None
         response_text = await chat.send_message(UserMessage(text=prompt, file_contents=file_contents))
 
-        match = re.search(r"\{.*\}", response_text, re.DOTALL)
-        if not match:
-            raise ValueError("No JSON found in LLM response")
-        quiz_data = json.loads(match.group(0))
-        questions = []
-        for q in quiz_data.get("questions", []):
-            if (
-                isinstance(q.get("question"), str)
-                and isinstance(q.get("options"), list)
-                and len(q["options"]) == 4
-                and isinstance(q.get("correct_index"), int)
-                and 0 <= q["correct_index"] <= 3
-            ):
-                questions.append({
-                    "question": q["question"],
-                    "options": [str(o) for o in q["options"]],
-                    "correct_index": q["correct_index"],
-                    "explanation": str(q.get("explanation", "")),
-                })
-        if not questions:
-            raise ValueError("No valid questions parsed")
-
         quiz = {
             "id": str(uuid.uuid4()),
             "subject": session.get("subject", "general"),
-            "questions": questions,
+            "questions": parse_quiz_questions(response_text),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         await db.sessions.update_one({"id": session_id}, {"$set": {"quiz": quiz}})

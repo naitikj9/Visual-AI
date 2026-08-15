@@ -1,59 +1,43 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import apiClient from "@/lib/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem("visualai_token"));
   const [loading, setLoading] = useState(true);
 
-  // Verify token on mount
-  const verifyToken = useCallback(async () => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await apiClient.get("/auth/me");
-      setUser(res.data);
-    } catch {
-      setToken(null);
-      setUser(null);
-      localStorage.removeItem("visualai_token");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
   useEffect(() => {
-    verifyToken();
-  }, [verifyToken]);
+    apiClient
+      .get("/auth/me")
+      .then((res) => setUser(res.data))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
 
   const login = async (email, password) => {
     const res = await apiClient.post("/auth/login", { email, password });
-    localStorage.setItem("visualai_token", res.data.token);
-    setToken(res.data.token);
     setUser(res.data.user);
     return res.data;
   };
 
   const register = async (email, password) => {
     const res = await apiClient.post("/auth/register", { email, password });
-    localStorage.setItem("visualai_token", res.data.token);
-    setToken(res.data.token);
     setUser(res.data.user);
     return res.data;
   };
 
-  const logout = () => {
-    setToken(null);
+  const logout = async () => {
+    try {
+      await apiClient.post("/auth/logout");
+    } catch {
+      // server-side cookie clear failed — still log out locally
+    }
     setUser(null);
-    localStorage.removeItem("visualai_token");
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

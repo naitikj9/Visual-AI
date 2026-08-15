@@ -11,6 +11,19 @@ const FEATURES = [
   { icon: FileDown, text: "Export & share your study sessions" },
 ];
 
+function formatApiErrorDetail(detail) {
+  if (detail == null) return null;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((e) => (e && typeof e.msg === "string" ? e.msg : JSON.stringify(e)))
+      .filter(Boolean)
+      .join(" ");
+  }
+  if (typeof detail.msg === "string") return detail.msg;
+  return String(detail);
+}
+
 export default function AuthPage() {
   const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
@@ -40,7 +53,7 @@ export default function AuthPage() {
         await register(email, password);
       }
     } catch (err) {
-      setError(err.response?.data?.detail || "Something went wrong");
+      setError(formatApiErrorDetail(err.response?.data?.detail) || "Something went wrong");
     } finally {
       setLoading(false);
     }

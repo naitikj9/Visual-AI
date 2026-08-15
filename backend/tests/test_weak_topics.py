@@ -10,7 +10,7 @@ API = f"{BASE_URL}/api"
 
 def _register_fresh_user():
     email = f"TEST_weak_{uuid.uuid4().hex[:10]}@visualai.com"
-    password = "Test1234!"
+    password = f"Pw_{uuid.uuid4().hex[:12]}"
     r = requests.post(f"{API}/auth/register", json={"email": email, "password": password}, timeout=30)
     assert r.status_code == 200, r.text
     token = r.json()["token"]

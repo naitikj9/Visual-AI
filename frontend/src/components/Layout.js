@@ -26,8 +26,8 @@ export default function Layout() {
     try {
       const res = await apiClient.get("/sessions");
       setSessions(res.data);
-    } catch (err) {
-      console.error("Failed to fetch sessions:", err);
+    } catch {
+      toast.error("Failed to load sessions");
     } finally {
       setLoading(false);
     }
@@ -37,8 +37,7 @@ export default function Layout() {
     try {
       const res = await apiClient.get(`/sessions/${id}`);
       setActiveSession(res.data);
-    } catch (err) {
-      console.error("Failed to fetch session:", err);
+    } catch {
       toast.error("Failed to load session");
     }
   }, []);
@@ -47,8 +46,8 @@ export default function Layout() {
     try {
       const res = await apiClient.get("/subjects");
       setSubjects(res.data);
-    } catch (err) {
-      console.error("Failed to fetch subjects:", err);
+    } catch {
+      // non-blocking: subject list stays empty, chat still works
     }
   }, []);
 

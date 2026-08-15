@@ -8,11 +8,11 @@ import struct
 import requests
 import pytest
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://12c3b669-c4f3-4415-80fd-31dcb8d0f942.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
 
-DEMO_EMAIL = "demo@visualai.com"
-DEMO_PASSWORD = "demo1234"
+DEMO_EMAIL = os.environ.get("TEST_USER_EMAIL", "demo@visualai.com")
+DEMO_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "demo1234")
 
 
 @pytest.fixture(scope="session")

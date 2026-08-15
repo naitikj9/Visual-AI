@@ -6,8 +6,8 @@ import pytest
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
 
-DEMO_EMAIL = "demo@visualai.com"
-DEMO_PASSWORD = "demo1234"
+DEMO_EMAIL = os.environ.get("TEST_USER_EMAIL", "demo@visualai.com")
+DEMO_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "demo1234")
 
 
 @pytest.fixture(scope="module")

@@ -38,7 +38,7 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 - **sessions**: `{id, user_id, title, subject, image_base64, image_mime, messages[], share_id?, quiz?, created_at, updated_at}`
 
 ## API Endpoints
-- Auth: POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
+- Auth: POST /api/auth/register, POST /api/auth/login (both set httpOnly `access_token` cookie + return token in body), POST /api/auth/logout (clears cookie), GET /api/auth/me — auth is cookie-first with Bearer header fallback; missing auth = 401
 - GET /api/subjects
 - Sessions: POST/GET /api/sessions, GET/DELETE /api/sessions/{id}, PATCH .../subject, POST .../image, POST .../ask
 - **NEW** POST /api/transcribe — Whisper voice transcription (multipart audio, auth)
@@ -67,6 +67,13 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 - **June 2026 (feature iteration 3)**:
   - Weak Topic Insights: per-subject stats in GET /api/quiz-attempts (subjects[] sorted by average asc); "Focus Areas" section in Quiz History with weakest-topic callout, color-coded subject bars, "Needs revision" badge, and "Revise now" button that opens a new chat in that subject
   - Verified by testing agent (iteration_8.json): backend 4/4 new + 7/7 regression, frontend 100% across 3 user scenarios (single subject, multi-subject weakest-first, all-high hides callout); duplicate-register "bug" flagged was a false positive (409 confirmed)
+- **June 2026 (code review fixes)**:
+  - AUTH MIGRATION: JWT moved from localStorage to httpOnly cookies (Secure, SameSite=lax, cookie-first with Bearer fallback for tests); new POST /api/auth/logout; axios withCredentials; AuthContext restores session via GET /auth/me; 422 error formatting on AuthPage
+  - Component refactor: ChatInterface (500+ lines) split into ChatTopBar.js + Composer.js (owns voice recording); QuizView split with QuizQuestionCard.js; deleted unused ImageUpload.js
+  - Backend refactor: ask_question/generate_quiz extracted into helpers (build_tutor_system_message, build_conversation_prompt, append_message, parse_quiz_questions); quiz questions now get server-generated UUID ids (used as React keys)
+  - Test hygiene: credentials via TEST_USER_EMAIL/TEST_USER_PASSWORD env vars, removed hardcoded URL fallback, random passwords for fresh test users; Layout console.error removed (toasts instead); empty catches documented/handled; /app/auth_testing.md added
+  - NOT applied (justified): analyzer's "missing hook deps" were mostly false positives (module imports/globals/refs are not reactive deps — ESLint exhaustive-deps compiles clean); Sidebar skeleton index keys kept (static placeholders)
+  - Full regression passed (iteration_9.json): 40/40 backend pytest, 100% frontend E2E
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
