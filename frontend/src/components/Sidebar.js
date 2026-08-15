@@ -1,7 +1,9 @@
-import { Plus, MessageSquare, Trash2, ImageIcon, Clock, GraduationCap, LogOut } from "lucide-react";
+import { Plus, MessageSquare, Trash2, ImageIcon, Clock, GraduationCap, LogOut, BarChart3, Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 
 function formatRelativeTime(dateStr) {
@@ -31,7 +33,9 @@ const SUBJECT_SHORT = {
   cn: "CN",
 };
 
-export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout }) {
+export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive }) {
+  const { theme, toggleTheme } = useTheme();
+
   return (
     <div className="flex flex-col h-full" data-testid="sidebar">
       {/* Header */}
@@ -57,6 +61,18 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
         >
           <Plus className="h-4 w-4" />
           New Chat
+        </Button>
+        <Button
+          onClick={onQuizHistory}
+          variant="outline"
+          className={cn(
+            "w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
+            quizHistoryActive && "border-primary/50 text-primary bg-accent"
+          )}
+          data-testid="quiz-history-btn"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Quiz History
         </Button>
       </div>
 
@@ -93,7 +109,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
                 className={cn(
                   "px-3 py-2.5 rounded-xl cursor-pointer session-item",
                   activeSessionId === session.id
-                    ? "session-item-active"
+                    ? "bg-accent"
                     : "hover:bg-accent/60"
                 )}
                 onClick={() => onSelect(session.id)}
@@ -117,7 +133,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
                     activeSessionId === session.id ? "text-primary" : "text-foreground/80"
                   )}>{session.title}</p>
                   <button
-                    className="h-6 w-6 flex items-center justify-center rounded-md bg-transparent hover:bg-red-100 text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0"
+                    className="h-6 w-6 flex items-center justify-center rounded-md bg-transparent hover:bg-red-100 dark:hover:bg-red-950/50 text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDelete(session.id);
@@ -130,7 +146,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
                 </div>
                 <div className="flex items-center gap-1 mt-0.5 ml-9">
                   {session.subject && SUBJECT_SHORT[session.subject] && (
-                    <span className="text-[9px] font-semibold uppercase bg-primary/8 text-primary/70 px-1.5 py-0.5 rounded">
+                    <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded">
                       {SUBJECT_SHORT[session.subject]}
                     </span>
                   )}
@@ -158,6 +174,19 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium truncate" data-testid="sidebar-user-email">{user.email}</p>
             </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={toggleTheme}
+                  className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground hover:text-primary transition-colors shrink-0"
+                  aria-label="Toggle theme"
+                  data-testid="theme-toggle-btn"
+                >
+                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
+            </Tooltip>
             <button
               onClick={onLogout}
               className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0"

@@ -933,7 +933,11 @@ const babelMetadataPlugin = ({ types: t }) => {
           if (!localName) return;
 
           // Search for usages of this component
-          importPath.parentPath.parentPath.traverse({
+          const rootPath = importPath.parentPath && importPath.parentPath.parentPath
+            ? importPath.parentPath.parentPath
+            : importPath.parentPath;
+          if (!rootPath) return;
+          rootPath.traverse({
             JSXOpeningElement(jsxPath) {
               if (result) return;
 

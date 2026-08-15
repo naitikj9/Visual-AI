@@ -48,6 +48,29 @@ code {
         --radius: 0.75rem;
         --sidebar-bg: 60 6% 95%;
     }
+
+    .dark {
+        --background: 240 6% 4%;
+        --foreground: 0 0% 98%;
+        --card: 240 4% 10%;
+        --card-foreground: 0 0% 98%;
+        --popover: 240 4% 9%;
+        --popover-foreground: 0 0% 98%;
+        --primary: 223 100% 58%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 240 4% 14%;
+        --secondary-foreground: 0 0% 98%;
+        --muted: 240 4% 14%;
+        --muted-foreground: 240 5% 65%;
+        --accent: 223 70% 16%;
+        --accent-foreground: 223 100% 82%;
+        --destructive: 0 72% 55%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 240 4% 16%;
+        --input: 240 4% 16%;
+        --ring: 223 100% 58%;
+        --sidebar-bg: 240 5% 7%;
+    }
 }
 
 @layer base {

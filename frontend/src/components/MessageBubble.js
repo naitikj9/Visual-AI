@@ -3,30 +3,36 @@ import { User, Bot, Copy, Check, CodeXml, ChevronDown, ChevronUp } from "lucide-
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { oneLight, oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useTheme } from "@/contexts/ThemeContext";
 
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
-  const handleCopy = useCallback(() => {
+  const handleCopy = useCallback((e) => {
+    e.stopPropagation();
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }, [text]);
 
   return (
-    <button
+    <span
+      role="button"
+      tabIndex={0}
       onClick={handleCopy}
-      className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+      onKeyDown={(e) => e.key === "Enter" && handleCopy(e)}
+      className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       data-testid="copy-code-btn"
     >
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
       {copied ? "Copied" : "Copy"}
-    </button>
+    </span>
   );
 }
 
 function CodeBlock({ inline, className, children, ...props }) {
   const [expanded, setExpanded] = useState(false);
+  const { theme } = useTheme();
   const match = /language-(\w+)/.exec(className || "");
   const codeText = String(children).replace(/\n$/, "");
 
@@ -57,7 +63,7 @@ function CodeBlock({ inline, className, children, ...props }) {
         {/* Expanded: show syntax-highlighted code */}
         {expanded && (
           <SyntaxHighlighter
-            style={oneLight}
+            style={theme === "dark" ? oneDark : oneLight}
             language={lang}
             PreTag="div"
             customStyle={{
@@ -65,9 +71,9 @@ function CodeBlock({ inline, className, children, ...props }) {
               padding: "0.875rem 1rem",
               fontSize: "0.82rem",
               lineHeight: 1.6,
-              background: "hsl(210 40% 98.5%)",
+              background: theme === "dark" ? "hsl(240 4% 8%)" : "hsl(210 40% 98.5%)",
               borderRadius: 0,
-              borderTop: "1px solid hsl(214 20% 91% / 0.6)",
+              borderTop: "1px solid hsl(var(--border))",
             }}
             codeTagProps={{ style: { fontFamily: "'JetBrains Mono', monospace" } }}
             {...props}

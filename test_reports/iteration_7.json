@@ -1,0 +1,43 @@
+{
+  "summary": "Tested new features: Dark mode + Quiz History. Backend 7/7 quiz-attempts tests passed (auth guard, valid create with percentage/session_title/subject, score>total 400, total<=0 400, bogus session 404, list with stats+desc order+no _id leakage, stats math). Frontend E2E: theme-toggle-btn flips dark class + persists via localStorage 'visualai_theme' across reload, toggles back; Quiz History renders 3 attempts (pre-existing DBMS 4/5 + 2 new TEST_ from backend suite), quiz-history-stats shows 3/87%/100%, quiz-history-chart line chart renders in dark mode, selecting sidebar session switches back to chat, chat top-bar (quiz-btn/share-btn/export-pdf-btn) + composer (question-input/send-btn) fully legible in dark mode, code block expand shows dark syntax highlighting correctly. No critical issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "GET /api/quiz-attempts requires auth (403 w/o token)",
+    "POST /api/quiz-attempts requires auth",
+    "POST /api/quiz-attempts valid -> returns percentage=round(score/total*100), session_title, subject, id, created_at",
+    "POST /api/quiz-attempts score>total -> 400",
+    "POST /api/quiz-attempts total<=0 -> 400",
+    "POST /api/quiz-attempts bogus session_id -> 404",
+    "GET /api/quiz-attempts returns {attempts, stats:{total_attempts,average,best}}, desc by created_at, no _id leak",
+    "Stats math: best=max(pcts), average=round(mean), total_attempts=len",
+    "Frontend: dark mode toggle updates documentElement 'dark' class + localStorage visualai_theme, persists on reload, reversible",
+    "Frontend: Quiz History dashboard renders stats cards + recharts progress line + attempts list with 3 attempts",
+    "Frontend: dark mode readability verified in chat view (top bar, code block with syntax highlight, composer legible)",
+    "Frontend: selecting sidebar session-item switches from history back to chat-interface",
+    "Regression: login, sidebar sessions list, chat top-bar buttons (quiz-btn/share-btn/export-pdf-btn), composer (question-input/send-btn) all visible"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_quiz_attempts.py",
+    "/app/test_reports/pytest/quiz_attempts.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Hydration warning in console: CopyButton (<button>) is rendered inside toggle-code-btn (<button>) in /app/frontend/src/components/MessageBubble.js (~line 40-50). Nested buttons are invalid HTML and cause React hydration warnings + a11y issues. Refactor CopyButton to a non-button element (e.g., <span role='button'> with stopPropagation) or move it outside the outer button.",
+    "server.py now 650 lines — past the 700 threshold soon; recommend splitting into routers/ modules (auth, sessions, quiz, share, transcribe, quiz_attempts) before next feature.",
+    "POST /api/quiz-attempts has no dedup / rate-limit: submitting the same quiz twice creates duplicate attempts and inflates 'total_attempts'/'average'. Consider a unique(user_id, quiz_id) index or upsert-latest-attempt semantics.",
+    "GET /api/quiz-attempts hard-caps to 200 with .to_list(200) but returns no pagination info; add limit/offset params before this grows.",
+    "record_quiz_attempt does not validate quiz_id belongs to the session (any string accepted). Consider verifying against session.quiz.id."
+  ],
+  "updated_files": ["/app/backend/tests/test_quiz_attempts.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% (all dark-mode + quiz-history flows passed)"},
+  "test_credentials": {"demo": "demo@visualai.com / demo1234"},
+  "seed_data_creation": "Two TEST_quiz_attempt attempts (4/5 and 5/5 on a dsa session) added by pytest run; the transient TEST session is deleted on teardown but attempts remain in db.quiz_attempts. Combined with pre-existing DBMS 4/5, demo user now has 3 quiz attempts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Dark mode + Quiz History fully verified. Demo user (demo@visualai.com/demo1234) has 3 quiz attempts in visualai_db.quiz_attempts. Login testids: auth-email-input, auth-password-input, auth-submit-btn. Theme toggle: theme-toggle-btn in sidebar bottom bar. Nested-button hydration warning in MessageBubble (CopyButton inside toggle-code-btn) exists but is cosmetic. Skip deep quiz-generation E2E (60-90s LLM call) — already covered in iteration_6; backend suite validates POST/GET quiz-attempts contract directly."
+}

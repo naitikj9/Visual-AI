@@ -50,6 +50,19 @@ export default function QuizView({ open, onClose, sessionId }) {
     ? questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0)
     : 0;
 
+  const handleSubmit = () => {
+    setSubmitted(true);
+    const finalScore = questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0);
+    apiClient
+      .post("/quiz-attempts", {
+        session_id: sessionId,
+        quiz_id: quiz.id,
+        score: finalScore,
+        total: questions.length,
+      })
+      .catch(() => {});
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl" data-testid="quiz-dialog">
@@ -112,8 +125,8 @@ export default function QuizView({ open, onClose, sessionId }) {
                       const isCorrect = q.correct_index === oi;
                       let style = "border-border hover:border-primary/40 hover:bg-accent/50";
                       if (submitted) {
-                        if (isCorrect) style = "border-green-500 bg-green-50 text-green-900";
-                        else if (isSelected) style = "border-red-400 bg-red-50 text-red-900";
+                        if (isCorrect) style = "border-green-500 bg-green-50 text-green-900 dark:bg-green-950/40 dark:text-green-200";
+                        else if (isSelected) style = "border-red-400 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200";
                         else style = "border-border opacity-60";
                       } else if (isSelected) {
                         style = "border-primary bg-accent text-accent-foreground ring-1 ring-primary/30";
@@ -164,7 +177,7 @@ export default function QuizView({ open, onClose, sessionId }) {
             <div className="flex items-center gap-3 pt-1">
               {!submitted ? (
                 <Button
-                  onClick={() => setSubmitted(true)}
+                  onClick={handleSubmit}
                   disabled={answeredCount < questions.length}
                   className="flex-1 h-11 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98]"
                   data-testid="quiz-submit-btn"

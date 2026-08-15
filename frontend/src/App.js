@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import Layout from "@/components/Layout";
 import AuthPage from "@/components/AuthPage";
 import SharedView from "@/components/SharedView";
@@ -34,7 +35,8 @@ function AuthRoute() {
 
 function App() {
   return (
-    <AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
       <TooltipProvider delayDuration={200}>
         <BrowserRouter>
           <Routes>
@@ -45,7 +47,8 @@ function App() {
         </BrowserRouter>
         <Toaster position="bottom-right" richColors />
       </TooltipProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

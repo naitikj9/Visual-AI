@@ -586,6 +586,50 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
         logger.error(f"Quiz generation error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to generate quiz. Please try again.")
 
+# --- Quiz Attempt History ---
+class QuizAttemptCreate(BaseModel):
+    session_id: str
+    quiz_id: str
+    score: int
+    total: int
+
+@api_router.post("/quiz-attempts")
+async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depends(get_current_user)):
+    if data.total <= 0 or data.score < 0 or data.score > data.total:
+        raise HTTPException(status_code=400, detail="Invalid score")
+    session = await db.sessions.find_one(
+        {"id": data.session_id, "user_id": current_user["user_id"]},
+        {"_id": 0, "title": 1, "subject": 1},
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    attempt = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "session_id": data.session_id,
+        "session_title": session.get("title", "Untitled"),
+        "subject": session.get("subject", "general"),
+        "quiz_id": data.quiz_id,
+        "score": data.score,
+        "total": data.total,
+        "percentage": round(data.score / data.total * 100),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.quiz_attempts.insert_one(dict(attempt))
+    return attempt
+
+@api_router.get("/quiz-attempts")
+async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
+    attempts = await db.quiz_attempts.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(200)
+    if attempts:
+        pcts = [a["percentage"] for a in attempts]
+        stats = {"total_attempts": len(attempts), "average": round(sum(pcts) / len(pcts)), "best": max(pcts)}
+    else:
+        stats = {"total_attempts": 0, "average": 0, "best": 0}
+    return {"attempts": attempts, "stats": stats}
+
 @api_router.get("/")
 async def root():
     return {"message": "VisualAI API is running"}

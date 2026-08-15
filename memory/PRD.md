@@ -44,6 +44,7 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 - **NEW** POST /api/transcribe — Whisper voice transcription (multipart audio, auth)
 - **NEW** POST /api/sessions/{id}/share — returns idempotent share_id; GET /api/shared/{share_id} — public read-only
 - **NEW** POST /api/sessions/{id}/quiz — GPT-4o generates 5 MCQs (JSON validated, cached); GET returns cached quiz
+- **NEW** POST /api/quiz-attempts — record quiz score (validated); GET /api/quiz-attempts — attempts + stats (total/average/best)
 
 ## What's Been Implemented
 - (earlier) MVP: auth, sessions, image upload, GPT-4o structured tutoring (DSA/DBMS), markdown/code rendering
@@ -57,8 +58,17 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Optimized list_sessions with aggregation (deployment blocker fix)
   - Full E2E testing passed (iteration_6.json: 14/14 backend, 100% frontend)
   - Deployment readiness: PASS
+- **June 2026 (feature iteration 2)**:
+  - Dark mode: ThemeContext + toggle in sidebar (localStorage persisted), dark palette per design guidelines, dark syntax highlighting (oneDark), dark-aware quiz/history styles
+  - Quiz History: db.quiz_attempts collection, auto-recorded on quiz submit, dashboard with stats cards (attempts/average/best), recharts progress line chart, attempts list — sidebar "Quiz History" nav
+  - Fixed dormant null-pointer bug in /app/frontend/plugins/visual-edits/babel-metadata-plugin.js (line ~936) that broke webpack build
+  - Fixed nested-button hydration warning in MessageBubble CopyButton
+  - E2E testing passed (iteration_7.json: 7/7 backend, 100% frontend)
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
-- P2: Quiz history/analytics, streaming AI responses, dark mode toggle, rate limiting on LLM endpoints
+- P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts
+- P2: Streaming AI responses, rate limiting on LLM endpoints
 - P2: Revoke share links, lightweight shared payload (exclude large image_base64)
+- P2: Split server.py (650 lines) into routers/ modules
+- P2: Voice replies (TTS reads answers aloud)

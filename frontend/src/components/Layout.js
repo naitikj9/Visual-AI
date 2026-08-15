@@ -4,6 +4,7 @@ import Sidebar from "@/components/Sidebar";
 import ChatInterface from "@/components/ChatInterface";
 import EmptyState from "@/components/EmptyState";
 import SubjectPicker from "@/components/SubjectPicker";
+import QuizHistory from "@/components/QuizHistory";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showQuizHistory, setShowQuizHistory] = useState(false);
 
   const fetchSessions = useCallback(async () => {
     try {
@@ -71,6 +73,7 @@ export default function Layout() {
         ...prev,
       ]);
       setActiveSessionId(res.data.id);
+      setShowQuizHistory(false);
       setMobileOpen(false);
     } catch (err) {
       toast.error("Failed to create session");
@@ -130,6 +133,7 @@ export default function Layout() {
       activeSessionId={activeSessionId}
       onSelect={(id) => {
         setActiveSessionId(id);
+        setShowQuizHistory(false);
         setMobileOpen(false);
       }}
       onNewChat={handleNewChat}
@@ -137,6 +141,12 @@ export default function Layout() {
       loading={loading}
       user={user}
       onLogout={logout}
+      onQuizHistory={() => {
+        setShowQuizHistory(true);
+        setActiveSessionId(null);
+        setMobileOpen(false);
+      }}
+      quizHistoryActive={showQuizHistory}
     />
   );
 
@@ -187,7 +197,9 @@ export default function Layout() {
           </div>
         </div>
 
-        {activeSession ? (
+        {showQuizHistory ? (
+          <QuizHistory />
+        ) : activeSession ? (
           <ChatInterface
             session={activeSession}
             subjects={subjects}
