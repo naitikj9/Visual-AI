@@ -351,6 +351,7 @@ Open `http://localhost:3000` in your browser.
 | `JWT_ALGORITHM` | backend/.env | JWT signing algorithm (HS256) |
 | `JWT_EXPIRY_HOURS` | backend/.env | Token validity period in hours |
 | `CORS_ORIGINS` | backend/.env | Allowed CORS origins |
+| `EMERGENT_LLM_KEY` | backend/.env | LLM key for GPT-4o chat/quiz + Whisper transcription |
 | `REACT_APP_BACKEND_URL` | frontend/.env | Backend API base URL |
 
 ---
@@ -361,8 +362,9 @@ Open `http://localhost:3000` in your browser.
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| POST | `/api/auth/register` | Register new user | No |
-| POST | `/api/auth/login` | Login, get JWT token | No |
+| POST | `/api/auth/register` | Register new user (sets httpOnly cookie) | No |
+| POST | `/api/auth/login` | Login (sets httpOnly cookie, returns token) | No |
+| POST | `/api/auth/logout` | Logout, clear auth cookie | Yes |
 | GET | `/api/auth/me` | Get current user info | Yes |
 
 ### Sessions
@@ -375,12 +377,68 @@ Open `http://localhost:3000` in your browser.
 | DELETE | `/api/sessions/:id` | Delete a session | Yes |
 | PATCH | `/api/sessions/:id/subject` | Update session subject | Yes |
 
-### Chat & Image
+### Chat, Image & Voice
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
 | POST | `/api/sessions/:id/ask` | Send a question, get AI response | Yes |
 | POST | `/api/sessions/:id/image` | Upload image to session | Yes |
+| POST | `/api/transcribe` | Transcribe voice audio to text (Whisper) | Yes |
+
+### Quiz & Progress
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/sessions/:id/quiz` | Generate a 5-question MCQ quiz from the session | Yes |
+| GET | `/api/sessions/:id/quiz` | Get the cached quiz for a session | Yes |
+| POST | `/api/quiz-attempts` | Record a quiz attempt (score/total) | Yes |
+| GET | `/api/quiz-attempts` | List attempts + stats (average, best, per-subject weakest-first) | Yes |
+
+### Sharing
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/sessions/:id/share` | Create/get a public share link id | Yes |
+| GET | `/api/shared/:share_id` | View a shared session (read-only) | No |
+
+### Other
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| GET | `/api/subjects` | List available subjects | No |
+
+---
+
+
+
+T | `/api/sessions` | Create new session | Yes |
+| GET | `/api/sessions/:id` | Get session with messages | Yes |
+| DELETE | `/api/sessions/:id` | Delete a session | Yes |
+| PATCH | `/api/sessions/:id/subject` | Update session subject | Yes |
+
+### Chat, Image & Voice
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/sessions/:id/ask` | Send a question, get AI response | Yes |
+| POST | `/api/sessions/:id/image` | Upload image to session | Yes |
+| POST | `/api/transcribe` | Transcribe voice audio to text (Whisper) | Yes |
+
+### Quiz & Progress
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/sessions/:id/quiz` | Generate a 5-question MCQ quiz from the session | Yes |
+| GET | `/api/sessions/:id/quiz` | Get the cached quiz for a session | Yes |
+| POST | `/api/quiz-attempts` | Record a quiz attempt (score/total) | Yes |
+| GET | `/api/quiz-attempts` | List attempts + stats (average, best, per-subject weakest-first) | Yes |
+
+### Sharing
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/sessions/:id/share` | Create/get a public share link id | Yes |
+| GET | `/api/shared/:share_id` | View a shared session (read-only) | No |
 
 ### Other
 
