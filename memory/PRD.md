@@ -36,6 +36,8 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 ## DB Collections
 - **users**: `{id, email, password_hash, created_at}`
 - **sessions**: `{id, user_id, title, subject, image_base64, image_mime, messages[], share_id?, quiz?, created_at, updated_at}`
+- **quiz_attempts**: `{id, user_id, session_id, session_title, subject, quiz_id, score, total, topics[], percentage, created_at}`
+- **mastery**: `{user_id, subject, topic, score (running avg %), attempts, updated_at}`
 
 ## API Endpoints
 - Auth: POST /api/auth/register, POST /api/auth/login (both set httpOnly `access_token` cookie + return token in body), POST /api/auth/logout (clears cookie), GET /api/auth/me — auth is cookie-first with Bearer header fallback; missing auth = 401
@@ -44,7 +46,7 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
 - **NEW** POST /api/transcribe — Whisper voice transcription (multipart audio, auth)
 - **NEW** POST /api/sessions/{id}/share — returns idempotent share_id; GET /api/shared/{share_id} — public read-only
 - **NEW** POST /api/sessions/{id}/quiz — GPT-4o generates 5 MCQs (JSON validated, cached); GET returns cached quiz
-- **NEW** POST /api/quiz-attempts — record quiz score (validated); GET /api/quiz-attempts — attempts + stats (total/average/best + per-subject breakdown sorted weakest-first)
+- **NEW** POST /api/quiz-attempts — record quiz score + per-question answers (validated; updates per-topic mastery); GET /api/quiz-attempts — attempts + stats (total/average/best + per-subject breakdown weakest-first + ranked topic mastery + recommended_topic)
 
 ## What's Been Implemented
 - (earlier) MVP: auth, sessions, image upload, GPT-4o structured tutoring (DSA/DBMS), markdown/code rendering
@@ -82,6 +84,14 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Magic numbers named (MS_PER_MINUTE, MIN_AUDIO_BLOB_BYTES, MAX_IMAGE_SIZE_MB, GOOD/OK_SCORE_PCT, A4_CONTENT_WIDTH_PX, etc.); error logging added to intentional catches
   - Hook-dependency findings again skipped as false positives (refs/setState/module imports are stable per React rules)
   - Frontend regression passed (iteration_10.json): 100%, all flows verified
+- **June 2026 (PDD gap features — user's capstone docs)**:
+  - User uploaded capstone PDD (docx/pptx); gap analysis found 2 promised-but-missing features, both implemented:
+  - Per-Topic Mastery Model: quiz questions LLM-tagged with `topic`; POST /quiz-attempts accepts answers[] → compute_topic_results + update_mastery (running-average % in db.mastery); GET /quiz-attempts stats include ranked `topics` + `recommended_topic` (weakest <80)
+  - Personalisation Layer: get_learner_profile injects LEARNER PROFILE (beginner/intermediate/advanced + weak topics) into tutor system prompt in ask_question; cold-start = no injection
+  - Quiz History UI: "Recommended next topic" card with Start learning button (creates session in that subject) + "Topic Mastery" ranked bars section
+  - README fully updated with all built features (was partially corrupted/reverted — repaired duplicate tail, updated Key Features/API/live-demo URL)
+  - Verified by testing agent (iteration_11.json): 7/7 new backend tests + 100% frontend
+  - NOTE: app is DEPLOYED to production (https://rebase-deploy.emergent.host); preview changes require redeploy to go live
 
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")

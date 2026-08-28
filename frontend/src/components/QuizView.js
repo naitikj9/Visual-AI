@@ -41,6 +41,7 @@ export default function QuizView({ open, onClose, sessionId }) {
         quiz_id: quiz.id,
         score: computeScore(questions, answers),
         total: questions.length,
+        answers: questions.map((_, i) => (answers[i] !== undefined ? answers[i] : null)),
       })
       .catch(() => toast.error("Couldn't save this attempt to your history"));
   };

@@ -407,9 +407,9 @@ async def ask_question(session_id: str, data: MessageCreate, current_user: dict 
 
     existing_messages = session.get("messages", [])
     has_image = bool(session.get("image_base64"))
-    system_message = build_tutor_system_message(
-        session.get("subject", "general"), len(existing_messages) == 0, has_image
-    )
+    subject = session.get("subject", "general")
+    system_message = build_tutor_system_message(subject, len(existing_messages) == 0, has_image)
+    system_message += await get_learner_profile(current_user["user_id"], subject)
 
     try:
         chat = LlmChat(
@@ -503,12 +503,13 @@ class QuizRequest(BaseModel):
 
 QUIZ_SYSTEM = """You are an expert quiz generator for academic subjects. Generate multiple-choice questions strictly based on the study material provided.
 Return ONLY raw JSON — no markdown fences, no commentary. The JSON must have this exact shape:
-{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "correct_index": 0, "explanation": "..."}]}
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "correct_index": 0, "explanation": "...", "topic": "..."}]}
 Rules:
 - Exactly 4 options per question, exactly one correct answer.
 - correct_index is the 0-based index of the correct option.
 - Vary the position of the correct answer across questions.
 - explanation: 1-3 sentences explaining why the answer is correct.
+- topic: a short 2-4 word name of the specific concept the question tests (e.g., "Binary Search Trees", "SQL Joins", "Normalization"). Reuse the same topic name for questions testing the same concept.
 - Questions must test genuine understanding of the material discussed, not trivia."""
 
 @api_router.get("/sessions/{session_id}/quiz")
@@ -543,6 +544,7 @@ def parse_quiz_questions(response_text: str) -> List[dict]:
                 "options": [str(o) for o in q["options"]],
                 "correct_index": q["correct_index"],
                 "explanation": str(q.get("explanation", "")),
+                "topic": str(q.get("topic", "")).strip() or "General",
             })
     if not questions:
         raise ValueError("No valid questions parsed")
@@ -590,12 +592,70 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
         logger.error(f"Quiz generation error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to generate quiz. Please try again.")
 
-# --- Quiz Attempt History ---
+# --- Quiz Attempt History & Topic Mastery ---
+MASTERY_WEAK_THRESHOLD = 80
+
 class QuizAttemptCreate(BaseModel):
     session_id: str
     quiz_id: str
     score: int
     total: int
+    answers: Optional[List[Optional[int]]] = None
+
+def compute_topic_results(quiz: dict, answers: List[Optional[int]]) -> dict:
+    """Per-topic (correct, total) from the learner's answers against the cached quiz."""
+    results = {}
+    for i, q in enumerate(quiz.get("questions", [])):
+        topic = q.get("topic") or "General"
+        correct, total = results.get(topic, (0, 0))
+        is_correct = i < len(answers) and answers[i] == q.get("correct_index")
+        results[topic] = (correct + (1 if is_correct else 0), total + 1)
+    return results
+
+async def update_mastery(user_id: str, subject: str, topic_results: dict) -> List[str]:
+    topics = []
+    for topic, (correct, total) in topic_results.items():
+        if total == 0:
+            continue
+        topics.append(topic)
+        pct = round(correct / total * 100)
+        existing = await db.mastery.find_one(
+            {"user_id": user_id, "subject": subject, "topic": topic}, {"_id": 0}
+        )
+        if existing:
+            attempts = existing["attempts"] + 1
+            score = round((existing["score"] * existing["attempts"] + pct) / attempts)
+        else:
+            attempts, score = 1, pct
+        await db.mastery.update_one(
+            {"user_id": user_id, "subject": subject, "topic": topic},
+            {"$set": {"score": score, "attempts": attempts, "updated_at": datetime.now(timezone.utc).isoformat()}},
+            upsert=True,
+        )
+    return topics
+
+async def get_learner_profile(user_id: str, subject: str) -> str:
+    """Personalisation: mastery-calibrated prompt suffix. Empty string on cold start."""
+    docs = await db.mastery.find(
+        {"user_id": user_id, "subject": subject}, {"_id": 0}
+    ).sort("score", 1).to_list(20)
+    if not docs:
+        return ""
+    avg = sum(d["score"] for d in docs) / len(docs)
+    if avg >= 80:
+        level, guidance = "advanced", "skip the basics; focus on edge cases, optimisations and trade-offs"
+    elif avg >= 50:
+        level, guidance = "intermediate", "be concise on fundamentals and go deeper on nuances"
+    else:
+        level, guidance = "beginner", "explain fundamentals step-by-step with simple analogies"
+    weak = [d["topic"] for d in docs if d["score"] < MASTERY_WEAK_THRESHOLD][:5]
+    profile = (
+        f"\n\nLEARNER PROFILE (from quiz mastery history):\n"
+        f"- Demonstrated level: {level} (average mastery {round(avg)}%). Calibrate explanation depth accordingly: {guidance}."
+    )
+    if weak:
+        profile += f"\n- Weak topics to reinforce when relevant: {', '.join(weak)}."
+    return profile
 
 @api_router.post("/quiz-attempts")
 async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depends(get_current_user)):
@@ -603,19 +663,28 @@ async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depe
         raise HTTPException(status_code=400, detail="Invalid score")
     session = await db.sessions.find_one(
         {"id": data.session_id, "user_id": current_user["user_id"]},
-        {"_id": 0, "title": 1, "subject": 1},
+        {"_id": 0, "title": 1, "subject": 1, "quiz": 1},
     )
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+
+    subject = session.get("subject", "general")
+    topics = []
+    quiz = session.get("quiz")
+    if data.answers and quiz and quiz.get("id") == data.quiz_id:
+        topic_results = compute_topic_results(quiz, data.answers)
+        topics = await update_mastery(current_user["user_id"], subject, topic_results)
+
     attempt = {
         "id": str(uuid.uuid4()),
         "user_id": current_user["user_id"],
         "session_id": data.session_id,
         "session_title": session.get("title", "Untitled"),
-        "subject": session.get("subject", "general"),
+        "subject": subject,
         "quiz_id": data.quiz_id,
         "score": data.score,
         "total": data.total,
+        "topics": topics,
         "percentage": round(data.score / data.total * 100),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -627,6 +696,13 @@ async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
     attempts = await db.quiz_attempts.find(
         {"user_id": current_user["user_id"]}, {"_id": 0}
     ).sort("created_at", -1).to_list(200)
+
+    mastery = await db.mastery.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("score", 1).to_list(100)
+    weak_topics = [m for m in mastery if m["score"] < MASTERY_WEAK_THRESHOLD]
+    recommended = weak_topics[0] if weak_topics else None
+
     if attempts:
         pcts = [a["percentage"] for a in attempts]
         by_subject = {}
@@ -642,9 +718,11 @@ async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
             "average": round(sum(pcts) / len(pcts)),
             "best": max(pcts),
             "subjects": subject_stats,
+            "topics": mastery,
+            "recommended_topic": recommended,
         }
     else:
-        stats = {"total_attempts": 0, "average": 0, "best": 0, "subjects": []}
+        stats = {"total_attempts": 0, "average": 0, "best": 0, "subjects": [], "topics": [], "recommended_topic": None}
     return {"attempts": attempts, "stats": stats}
 
 @api_router.get("/")

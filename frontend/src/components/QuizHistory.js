@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import apiClient from "@/lib/api";
 import { LineChart, Line, XAxis, YAxis, Tooltip as RTooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Loader2, ListChecks, Target, Trophy, GraduationCap, TrendingUp, AlertTriangle, ArrowRight, BookOpen } from "lucide-react";
+import { Loader2, ListChecks, Target, Trophy, GraduationCap, TrendingUp, AlertTriangle, ArrowRight, BookOpen, Lightbulb, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SUBJECT_NAMES = { general: "General", dsa: "DSA", dbms: "DBMS", ml: "ML", os: "OS", cn: "CN" };
@@ -63,6 +63,8 @@ export default function QuizHistory({ onRevise }) {
 
   const { attempts, stats } = data;
   const subjectStats = stats.subjects || [];
+  const topicMastery = stats.topics || [];
+  const recommended = stats.recommended_topic || null;
   const weakest = subjectStats.length > 0 && subjectStats[0].average < GOOD_SCORE_PCT ? subjectStats[0] : null;
   const chartData = [...attempts]
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -106,6 +108,31 @@ export default function QuizHistory({ onRevise }) {
                 </div>
               ))}
             </div>
+
+            {/* Recommended next topic */}
+            {recommended && (
+              <div className="rounded-2xl border border-primary/30 bg-accent p-4 shadow-sm flex items-center gap-4" data-testid="recommended-topic">
+                <div className="h-11 w-11 rounded-2xl bg-primary flex items-center justify-center shadow-md shadow-primary/25 shrink-0">
+                  <Lightbulb className="h-5 w-5 text-white" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-primary/70">Recommended next topic</p>
+                  <p className="font-display text-base font-bold truncate">{recommended.topic}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {SUBJECT_NAMES[recommended.subject] || recommended.subject} · mastery {recommended.score}% · {recommended.attempts} quiz{recommended.attempts !== 1 ? "zes" : ""}
+                  </p>
+                </div>
+                {REVISABLE_SUBJECTS.includes(recommended.subject) && (
+                  <button
+                    onClick={() => onRevise?.(recommended.subject)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl px-3.5 py-2 transition-colors shrink-0"
+                    data-testid="start-learning-btn"
+                  >
+                    Start learning <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Weak topic insights */}
             {subjectStats.length > 0 && (
@@ -156,6 +183,41 @@ export default function QuizHistory({ onRevise }) {
                         <div
                           className={cn("h-full rounded-full transition-[width] duration-700", barColor(s.average))}
                           style={{ width: `${Math.max(s.average, 3)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Per-topic mastery */}
+            {topicMastery.length > 0 && (
+              <div className="rounded-2xl border bg-card p-4 shadow-sm" data-testid="topic-mastery-section">
+                <div className="flex items-center gap-2 mb-1">
+                  <Layers className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-semibold">Topic Mastery</p>
+                </div>
+                <p className="text-[11px] text-muted-foreground mb-4">Your mastery of each concept tested in quizzes — weakest first.</p>
+                <div className="space-y-3">
+                  {topicMastery.map((t) => (
+                    <div key={`${t.subject}-${t.topic}`} data-testid={`topic-mastery-${t.topic}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-semibold truncate">{t.topic}</span>
+                          <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded shrink-0">
+                            {SUBJECT_NAMES[t.subject] || t.subject}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground shrink-0">
+                            {t.attempts} quiz{t.attempts !== 1 ? "zes" : ""}
+                          </span>
+                        </div>
+                        <span className={cn("text-xs font-bold tabular-nums shrink-0", pctColor(t.score))}>{t.score}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className={cn("h-full rounded-full transition-[width] duration-700", barColor(t.score))}
+                          style={{ width: `${Math.max(t.score, MIN_BAR_WIDTH_PCT)}%` }}
                         />
                       </div>
                     </div>

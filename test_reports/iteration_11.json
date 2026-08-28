@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 11 — full backend + frontend testing of the new Per-Topic Mastery + Personalisation features. All 7 new backend tests in test_mastery.py PASS against the live preview (topic tagging, mastery upsert w/ running average, legacy attempts, ranking + recommended_topic, personalised ask, cold-start ask, empty stats). Frontend Quiz History renders the recommended-topic card ('Stack Complexity, DSA, 0%, 1 quiz'), Start learning button, and topic-mastery-section with 4 topic rows ranked weakest-first (0/0/50/100). Start learning correctly creates a new DSA session and switches to chat view with composer focused.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_mastery.py",
+    "/app/test_reports/pytest/mastery_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "compute_topic_results/update_mastery math verified: correct=100 then wrong=0 -> round((100*1+0)/2)=50, attempts=2. Matches spec.",
+    "GET /api/quiz-attempts returns stats.topics sorted ascending by score at the API layer (sort('score',1)); frontend also displays weakest-first. Redundant sort is fine.",
+    "get_learner_profile returns empty string on cold start (no mastery docs) — verified with fresh user that ask still succeeds.",
+    "Quiz `topic` field: parse_quiz_questions falls back to 'General' when LLM omits topic; observed LLM produces sensible 2-3 word topics like 'Stack Complexity', 'Queue Principles'. All 5 questions in generated quiz had non-empty topics.",
+    "Minor UX nit (not a bug): 'Start learning' always creates a NEW session even if the user already has an empty New Chat in that subject — could reuse latest empty session to avoid clutter.",
+    "Recommended-topic card copy says '1 quizzes' vs '1 quiz'; conditional pluralisation code is present in QuizHistory.js and rendered correctly ('1 quiz')."
+  ],
+  "updated_files": ["/app/backend/tests/test_mastery.py"],
+  "success_rate": {"backend": "100% (7/7 new + prior suites unchanged)", "frontend": "100%"},
+  "test_credentials": "demo@visualai.com / demo1234 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created ~4 fresh TEST_mast_* users for backend tests (registrations only, no cleanup endpoint available for users; sessions inside those users were deleted by fixtures). Deleted 2 stale 'New Chat' sessions on the demo account that were spawned by playwright Start-learning tests. No mastery-doc pollution on demo user (only fresh users wrote mastery).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "REACT_APP_BACKEND_URL is not set in the pytest environment by default — must pass it explicitly (e.g. `REACT_APP_BACKEND_URL=https://rebase-deploy.preview.emergentagent.com pytest ...`). The /api/sessions/{id}/ask response uses field name 'text' (not 'answer'). Demo user mastery snapshot after this run: Stack Complexity 0% (1 attempt), Queue Principles 0% (1), Stack Implementations 50% (1), Stack Principles 100% (1) — all dsa. Fresh test users (TEST_mast_*, TEST_weak_*) remain in the users collection and could be cleaned via a Mongo one-liner if needed.",
+  "rca of the issue": "N/A — no bugs found."
+}
