@@ -17,6 +17,63 @@ function computeScore(questions, answers) {
   return questions.reduce((acc, q, i) => acc + (answers[i] === q.correct_index ? 1 : 0), 0);
 }
 
+function QuizLoading() {
+  return (
+    <div className="py-16 flex flex-col items-center gap-3" data-testid="quiz-loading">
+      <Loader2 className="h-7 w-7 animate-spin text-primary" />
+      <p className="text-sm text-muted-foreground">Generating your quiz…</p>
+    </div>
+  );
+}
+
+function QuizScoreBanner({ score, total }) {
+  return (
+    <div
+      className="rounded-2xl border bg-accent p-5 flex items-center gap-4 animate-fade-in-up"
+      data-testid="quiz-score"
+    >
+      <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-md shadow-primary/25">
+        <Trophy className="h-6 w-6 text-white" />
+      </div>
+      <div>
+        <p className="font-display text-lg font-bold">
+          You scored {score} / {total}
+        </p>
+        <p className="text-xs text-muted-foreground">{scoreMessage(score, total)}</p>
+      </div>
+    </div>
+  );
+}
+
+function QuizFooterActions({ submitted, answeredCount, total, onSubmit, onRegenerate }) {
+  return (
+    <div className="flex items-center gap-3 pt-1">
+      {!submitted ? (
+        <Button
+          onClick={onSubmit}
+          disabled={answeredCount < total}
+          className="flex-1 h-11 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98]"
+          data-testid="quiz-submit-btn"
+        >
+          {answeredCount < total
+            ? `Answer all questions (${answeredCount}/${total})`
+            : "Submit Answers"}
+        </Button>
+      ) : (
+        <Button
+          onClick={onRegenerate}
+          variant="outline"
+          className="flex-1 h-11 rounded-xl font-semibold gap-2 transition-all duration-200 active:scale-[0.98]"
+          data-testid="quiz-regenerate-btn"
+        >
+          <RefreshCw className="h-4 w-4" />
+          New Quiz
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export default function QuizView({ open, onClose, sessionId }) {
   const { quiz, loading, generate } = useQuiz(sessionId, open, onClose);
   const [answers, setAnswers] = useState({});
@@ -66,28 +123,10 @@ export default function QuizView({ open, onClose, sessionId }) {
         </div>
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center gap-3" data-testid="quiz-loading">
-            <Loader2 className="h-7 w-7 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Generating your quiz…</p>
-          </div>
+          <QuizLoading />
         ) : (
           <>
-            {submitted && (
-              <div
-                className="rounded-2xl border bg-accent p-5 flex items-center gap-4 animate-fade-in-up"
-                data-testid="quiz-score"
-              >
-                <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-md shadow-primary/25">
-                  <Trophy className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <p className="font-display text-lg font-bold">
-                    You scored {score} / {questions.length}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{scoreMessage(score, questions.length)}</p>
-                </div>
-              </div>
-            )}
+            {submitted && <QuizScoreBanner score={score} total={questions.length} />}
 
             <div className="space-y-5">
               {questions.map((q, qi) => (
@@ -102,30 +141,13 @@ export default function QuizView({ open, onClose, sessionId }) {
               ))}
             </div>
 
-            <div className="flex items-center gap-3 pt-1">
-              {!submitted ? (
-                <Button
-                  onClick={handleSubmit}
-                  disabled={answeredCount < questions.length}
-                  className="flex-1 h-11 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98]"
-                  data-testid="quiz-submit-btn"
-                >
-                  {answeredCount < questions.length
-                    ? `Answer all questions (${answeredCount}/${questions.length})`
-                    : "Submit Answers"}
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleRegenerate}
-                  variant="outline"
-                  className="flex-1 h-11 rounded-xl font-semibold gap-2 transition-all duration-200 active:scale-[0.98]"
-                  data-testid="quiz-regenerate-btn"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  New Quiz
-                </Button>
-              )}
-            </div>
+            <QuizFooterActions
+              submitted={submitted}
+              answeredCount={answeredCount}
+              total={questions.length}
+              onSubmit={handleSubmit}
+              onRegenerate={handleRegenerate}
+            />
           </>
         )}
       </DialogContent>

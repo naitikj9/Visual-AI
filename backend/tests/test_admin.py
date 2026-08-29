@@ -40,17 +40,17 @@ def test_analytics_forbidden_for_regular_user():
 
 def test_admin_login_and_me_flag():
     headers, login_data = _admin_headers()
-    assert login_data["user"]["is_admin"] is True
+    assert login_data["user"]["is_admin"]
     r = requests.get(f"{API}/auth/me", headers=headers, timeout=30)
     assert r.status_code == 200
-    assert r.json()["is_admin"] is True
+    assert r.json()["is_admin"]
 
 
 def test_regular_user_me_flag_false():
     headers = _register_regular()
     r = requests.get(f"{API}/auth/me", headers=headers, timeout=30)
     assert r.status_code == 200
-    assert r.json()["is_admin"] is False
+    assert not r.json()["is_admin"]
 
 
 def test_analytics_payload_shape():

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
 import apiClient from "@/lib/api";
+import { toast } from "sonner";
 
 const AuthContext = createContext(null);
 
@@ -31,7 +32,7 @@ export function AuthProvider({ children }) {
     try {
       await apiClient.post("/auth/logout");
     } catch {
-      // log out locally regardless of server response
+      toast.error("Server logout failed — you've been signed out locally");
     }
     setUser(null);
   }, []);

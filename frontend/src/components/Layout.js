@@ -6,11 +6,12 @@ import ChatInterface from "@/components/ChatInterface";
 import EmptyState from "@/components/EmptyState";
 import SubjectPicker from "@/components/SubjectPicker";
 import QuizHistory from "@/components/QuizHistory";
+import MobileHeader from "@/components/MobileHeader";
 import useSessions from "@/hooks/useSessions";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Menu, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -36,7 +37,8 @@ export default function Layout() {
       const res = await apiClient.get("/subjects");
       setSubjects(res.data);
     } catch {
-      // non-blocking: subject list stays empty, chat still works
+      // non-blocking: chat still works without the subject list
+      toast.error("Failed to load subjects");
     }
   }, []);
 
@@ -118,29 +120,7 @@ export default function Layout() {
 
       {/* Main content */}
       <main className="flex flex-col h-full overflow-hidden" data-testid="main-content">
-        {/* Mobile header */}
-        <div className="flex md:hidden items-center gap-3 px-3 py-2.5 border-b bg-background/90 backdrop-blur-md">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 rounded-xl"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            data-testid="mobile-menu-btn"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-md bg-primary flex items-center justify-center">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </div>
-            <span className="font-display font-bold text-sm tracking-tight">Visual<span className="text-primary">AI</span></span>
-          </div>
-        </div>
-
+        <MobileHeader onOpenMenu={() => setMobileOpen(true)} />
         {renderMainContent()}
       </main>
     </div>

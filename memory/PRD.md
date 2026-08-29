@@ -124,6 +124,12 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Frontend: 10 stat cards, ActivityChart with 3 series (sessions/attempts/active students), new SignupsChart (bar), new ScoreDistribution component
   - Tested: 5/5 admin pytest (payload shape updated), curl verified totals, screenshots verified full dashboard render
 
+- **June 2026 (code review round 4 — external report applied)**:
+  - Backend: seed_admin_demo.py password moved to SEED_STUDENT_PASSWORD env (backend/.env); admin_analytics split into 5 helpers (_analytics_totals/_subject_breakdown/_daily_activity/_score_distribution/_weakest_topics + _daily_counts/_daily_user_sets); test_admin.py `is True/False` asserts → truthiness
+  - Frontend: new hooks/useShareSession.js (share+clipboard out of ChatInterface); new components/MobileHeader.js (out of Layout); Sidebar split into SidebarHeader/SidebarFooter; QuizView into QuizLoading/QuizScoreBanner/QuizFooterActions; SharedView into SharedHeader/SharedNotFound/CenteredLoader; empty catches now show toast feedback (AuthContext logout, Layout fetchSubjects)
+  - SKIPPED (false positives, same as rounds 1-3): `is None`/`is not None` idioms (server.py 645/963, curriculum.py, test_mastery.py); 22 "missing hook deps" (module imports/constants/refs — CRA ESLint exhaustive-deps compiles with zero warnings)
+  - Verified: testing agent iteration_15.json — backend 53/53 pytest + curl, frontend 100% (chat, share, quiz, progress, admin dashboard, dark mode, mobile drawer, logout) — zero regressions
+
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
 - P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts

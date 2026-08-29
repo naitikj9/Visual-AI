@@ -114,9 +114,99 @@ function SessionItem({ session, isActive, onSelect, onDelete }) {
   );
 }
 
-export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive, onAdmin }) {
-  const { theme, toggleTheme } = useTheme();
+function SidebarHeader({ onNewChat, onQuizHistory, quizHistoryActive, isAdmin, onAdmin }) {
+  return (
+    <div className="p-4 pb-3">
+      <div className="flex items-center gap-2.5 mb-5">
+        <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-sm shadow-primary/20">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 className="font-display font-bold text-base tracking-tight leading-none" data-testid="app-title">
+            Visual<span className="text-primary">AI</span>
+          </h1>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Academic Assistant</p>
+        </div>
+      </div>
+      <Button
+        onClick={onNewChat}
+        className="w-full justify-center gap-2 rounded-xl h-10 font-semibold shadow-md shadow-primary/20 transition-all duration-200 active:scale-[0.98]"
+        data-testid="new-chat-btn"
+      >
+        <Plus className="h-4 w-4" />
+        New Chat
+      </Button>
+      <Button
+        onClick={onQuizHistory}
+        variant="outline"
+        className={cn(
+          "w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
+          quizHistoryActive && "border-primary/50 text-primary bg-accent"
+        )}
+        data-testid="quiz-history-btn"
+      >
+        <BarChart3 className="h-3.5 w-3.5" />
+        Progress
+      </Button>
+      {isAdmin && (
+        <Button
+          onClick={onAdmin}
+          variant="outline"
+          className="w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]"
+          data-testid="admin-analytics-btn"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          Analytics
+        </Button>
+      )}
+    </div>
+  );
+}
 
+function SidebarFooter({ user, onLogout }) {
+  const { theme, toggleTheme } = useTheme();
+  if (!user) return null;
+  return (
+    <div className="mt-auto border-t p-3">
+      <div className="flex items-center gap-2.5">
+        <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+          <span className="text-xs font-bold text-primary uppercase">
+            {user.email?.[0] || "U"}
+          </span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium truncate" data-testid="sidebar-user-email">{user.email}</p>
+        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={toggleTheme}
+              className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground hover:text-primary transition-colors shrink-0"
+              aria-label="Toggle theme"
+              data-testid="theme-toggle-btn"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
+        </Tooltip>
+        <button
+          onClick={onLogout}
+          className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0"
+          aria-label="Logout"
+          data-testid="logout-btn"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive, onAdmin }) {
   const renderSessionList = () => {
     if (loading) return <SessionSkeletons />;
     if (sessions.length === 0) return <NoSessions />;
@@ -133,54 +223,13 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
 
   return (
     <div className="flex flex-col h-full" data-testid="sidebar">
-      {/* Header */}
-      <div className="p-4 pb-3">
-        <div className="flex items-center gap-2.5 mb-5">
-          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-sm shadow-primary/20">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
-          </div>
-          <div>
-            <h1 className="font-display font-bold text-base tracking-tight leading-none" data-testid="app-title">
-              Visual<span className="text-primary">AI</span>
-            </h1>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Academic Assistant</p>
-          </div>
-        </div>
-        <Button
-          onClick={onNewChat}
-          className="w-full justify-center gap-2 rounded-xl h-10 font-semibold shadow-md shadow-primary/20 transition-all duration-200 active:scale-[0.98]"
-          data-testid="new-chat-btn"
-        >
-          <Plus className="h-4 w-4" />
-          New Chat
-        </Button>
-        <Button
-          onClick={onQuizHistory}
-          variant="outline"
-          className={cn(
-            "w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
-            quizHistoryActive && "border-primary/50 text-primary bg-accent"
-          )}
-          data-testid="quiz-history-btn"
-        >
-          <BarChart3 className="h-3.5 w-3.5" />
-          Progress
-        </Button>
-        {user?.is_admin && (
-          <Button
-            onClick={onAdmin}
-            variant="outline"
-            className="w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]"
-            data-testid="admin-analytics-btn"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Analytics
-          </Button>
-        )}
-      </div>
+      <SidebarHeader
+        onNewChat={onNewChat}
+        onQuizHistory={onQuizHistory}
+        quizHistoryActive={quizHistoryActive}
+        isAdmin={!!user?.is_admin}
+        onAdmin={onAdmin}
+      />
 
       <Separator className="mx-4" />
 
@@ -197,42 +246,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
         </div>
       </div>
 
-      {/* User section at bottom */}
-      {user && (
-        <div className="mt-auto border-t p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <span className="text-xs font-bold text-primary uppercase">
-                {user.email?.[0] || "U"}
-              </span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium truncate" data-testid="sidebar-user-email">{user.email}</p>
-            </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={toggleTheme}
-                  className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground hover:text-primary transition-colors shrink-0"
-                  aria-label="Toggle theme"
-                  data-testid="theme-toggle-btn"
-                >
-                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
-            </Tooltip>
-            <button
-              onClick={onLogout}
-              className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-              aria-label="Logout"
-              data-testid="logout-btn"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <SidebarFooter user={user} onLogout={onLogout} />
     </div>
   );
 }

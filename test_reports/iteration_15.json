@@ -1,0 +1,30 @@
+{
+  "summary": "Regression run after code-quality refactor (useShareSession hook, MobileHeader extraction, Sidebar/QuizView/SharedView sub-components, admin_analytics helper split). Backend: full pytest suite 53/53 PASS (auth cookies, sessions, ask, quiz gen/attempts, mastery EWMA, weak topics, share idempotency+404, transcribe, admin analytics auth 401/403 and payload shape). Admin analytics endpoint verified via curl: 200 with totals{students=2020, active_students=382, sessions=955, questions=1393, quiz_attempts=1319, average_score=61, best_score=100, avg_attempts_per_active=3.5, engagement_rate=19, new_signups=988}, 30 daily_activity entries with correct keys, 4 score_distribution bands, 4 subject_breakdown, 10 weakest_topics. Frontend: (a) Admin login -> admin-analytics-btn visible -> /admin renders 10 stat cards, activity chart, signups chart, score distribution, subject breakdown, weakest topics; (b) Demo login -> admin-analytics-btn NOT visible, /admin redirects to /; (c) Chat: new DSA session via pick-subject-dsa, question 'What is a stack?' sent, GPT-4o markdown response rendered (4 messages persisted); (d) Share button copies /share/:id URL via clipboard, public shared-view renders read-only; (e) Invalid share id -> shared-not-found visible with 'This shared link doesn't exist'; (f) Quiz Me: options loaded, all 5 answered, submit -> quiz-score-banner visible, quiz-regenerate-btn produces fresh quiz; (g) Progress panel (quiz-history-btn): quiz-history-stats, recommended-topic, weak-topics-section, quiz-history-chart, quiz-attempts-list, topic-mastery-section all rendered; (h) Dark mode: html '' -> 'dark' and persists after reload; (i) Logout redirects to /login; (j) Mobile 390x844: mobile-menu-btn opens sidebar drawer with New Chat/Progress/History/user email/theme/logout (screenshot confirmed). No regressions from refactor.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_admin.py",
+    "/app/backend/tests/test_auth.py",
+    "/app/backend/tests/test_mastery.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/test_quiz_attempts.py",
+    "/app/backend/tests/test_weak_topics.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py refactor: admin_analytics correctly split into _analytics_totals/_subject_breakdown/_daily_activity/_score_distribution/_weakest_topics helpers - endpoint response shape unchanged and all fields present with correct types/ranges (validated via curl + test_admin.py::test_analytics_payload_shape).",
+    "useShareSession hook cleanly moves share/copy logic out of ChatInterface; share flow still works end-to-end (clipboard receives correct /share/:id URL, backend returns idempotent share_id per test_new_features.py::test_share_idempotent).",
+    "SharedView sub-components (SharedHeader/SharedNotFound/CenteredLoader) work correctly - invalid share id renders shared-not-found with proper CTA link back to app.",
+    "Sidebar sub-components (SidebarHeader/SidebarFooter): theme-toggle-btn correctly writes html.dark class and persists via next-themes; logout-btn works.",
+    "MobileHeader extraction: mobile-menu-btn opens sidebar drawer correctly at 390x844 viewport."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (53/53 pytest)", "frontend": "100% on all requested flows"},
+  "test_credentials": "demo@visualai.com/demo1234 and admin@visualai.com/AdminVis2026! (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created 1 new DSA session with 2 messages ('What is a stack?') and 1 quiz attempt on that session (5 questions). Existing demo user data preserved (17 quiz attempts total post-run). No seeded students touched.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All refactors are regression-clean. Selectors: admin-analytics-btn (sidebar, admin only), admin-stat-* (11 cards on /admin), admin-activity-chart, admin-signups-chart, admin-score-distribution, admin-subject-breakdown, admin-weakest-topics, shared-view, shared-not-found, quiz-score-banner, quiz-regenerate-btn, quiz-submit-btn, quiz-option-{qIdx}-{optIdx}, quiz-history-btn (this is the 'Progress' nav button), theme-toggle-btn (html.dark), logout-btn, mobile-menu-btn, question-input (use click+keyboard.type not fill), send-btn, pick-subject-dsa. Demo user /admin visit redirects to /. AI responses take ~15-20s; quiz gen ~10-15s.",
+  "rca of the issue": "N/A - no bugs found in refactored code."
+}

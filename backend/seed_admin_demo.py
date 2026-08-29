@@ -20,7 +20,7 @@ from curriculum import CURRICULUM
 load_dotenv(Path(__file__).parent / ".env")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-STUDENT_PASSWORD = "student123"
+STUDENT_PASSWORD = os.environ["SEED_STUDENT_PASSWORD"]
 
 TOTAL_NEW_STUDENTS = 1960
 ACTIVE_NEW_STUDENTS = 345

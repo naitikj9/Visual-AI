@@ -8,6 +8,7 @@ import ChatMessages from "@/components/ChatMessages";
 import Composer from "@/components/Composer";
 import usePdfExport from "@/hooks/usePdfExport";
 import useImageAttachment from "@/hooks/useImageAttachment";
+import useShareSession from "@/hooks/useShareSession";
 
 const SUBJECT_PLACEHOLDERS = {
   general: "Ask any academic question...",
@@ -15,27 +16,12 @@ const SUBJECT_PLACEHOLDERS = {
   dbms: "e.g. What is normalization in databases?...",
 };
 
-function copyToClipboard(text) {
-  if (navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text);
-  }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.left = "-9999px";
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand("copy");
-  document.body.removeChild(ta);
-  return Promise.resolve();
-}
-
 export default function ChatInterface({ session, subjects, onRefresh, onUpdateSubject }) {
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingMsg, setPendingMsg] = useState(null);
   const [quizOpen, setQuizOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const { sharing, share } = useShareSession(session.id);
   const { exporting, exportRef, exportPdf } = usePdfExport(session);
   const { uploading, stagedImage, fileRef, handleFileChange, pickFile, clearStaged } = useImageAttachment(session.id);
 
@@ -53,20 +39,6 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
     // clearStaged is a stable hook helper; re-run only on session change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id]);
-
-  const handleShare = async () => {
-    setSharing(true);
-    try {
-      const res = await apiClient.post(`/sessions/${session.id}/share`);
-      const link = `${window.location.origin}/share/${res.data.share_id}`;
-      await copyToClipboard(link);
-      toast.success("Share link copied to clipboard", { description: link });
-    } catch {
-      toast.error("Failed to create share link");
-    } finally {
-      setSharing(false);
-    }
-  };
 
   const handleAsk = async (e) => {
     e.preventDefault();
@@ -104,7 +76,7 @@ export default function ChatInterface({ session, subjects, onRefresh, onUpdateSu
         currentSubject={currentSubject}
         onSelectSubject={(id) => onUpdateSubject(session.id, id)}
         onQuiz={() => hasContent ? setQuizOpen(true) : toast.error("Ask a question or upload an image first")}
-        onShare={handleShare}
+        onShare={share}
         onExport={exportPdf}
         sharing={sharing}
         exporting={exporting}

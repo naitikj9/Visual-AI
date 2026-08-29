@@ -803,10 +803,7 @@ async def get_mastery(current_user: dict = Depends(get_current_user)):
 # --- Admin Analytics ---
 ANALYTICS_DAYS = 30
 
-@api_router.get("/admin/analytics")
-async def admin_analytics(current_user: dict = Depends(require_admin)):
-    since = (datetime.now(timezone.utc) - timedelta(days=ANALYTICS_DAYS)).isoformat()[:10]
-
+async def _analytics_totals(since: str) -> dict:
     total_students = await db.users.count_documents({"is_admin": {"$ne": True}})
     total_sessions = await db.sessions.count_documents({})
     total_attempts = await db.quiz_attempts.count_documents({})
@@ -824,14 +821,24 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
         }}}}},
         {"$group": {"_id": None, "total": {"$sum": "$n"}}},
     ]).to_list(1)
-    total_questions = q_rows[0]["total"] if q_rows else 0
-
     score_rows = await db.quiz_attempts.aggregate([
         {"$group": {"_id": None, "avg": {"$avg": "$percentage"}, "best": {"$max": "$percentage"}}},
     ]).to_list(1)
-    average_score = round(score_rows[0]["avg"]) if score_rows else 0
-    best_score = score_rows[0]["best"] if score_rows else 0
 
+    return {
+        "students": total_students,
+        "active_students": active_students,
+        "new_signups": new_signups,
+        "engagement_rate": round(active_students / total_students * 100) if total_students else 0,
+        "sessions": total_sessions,
+        "questions": q_rows[0]["total"] if q_rows else 0,
+        "quiz_attempts": total_attempts,
+        "average_score": round(score_rows[0]["avg"]) if score_rows else 0,
+        "best_score": score_rows[0]["best"] if score_rows else 0,
+        "avg_attempts_per_active": round(attempts_30d / active_students, 1) if active_students else 0,
+    }
+
+async def _analytics_subject_breakdown() -> list:
     session_subjects = await db.sessions.aggregate([
         {"$group": {"_id": "$subject", "sessions": {"$sum": 1}}},
     ]).to_list(20)
@@ -845,48 +852,46 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
         entry = subjects.setdefault(r["_id"] or "general", {"subject": r["_id"] or "general", "sessions": 0, "attempts": 0, "average": 0})
         entry["attempts"] = r["attempts"]
         entry["average"] = round(r["avg"])
-    subject_breakdown = sorted(subjects.values(), key=lambda s: -(s["sessions"] + s["attempts"]))
+    return sorted(subjects.values(), key=lambda s: -(s["sessions"] + s["attempts"]))
 
-    # Daily activity over the last 30 days (ISO date prefix groups)
-    daily_sessions = await db.sessions.aggregate([
-        {"$match": {"created_at": {"$gte": since}}},
+async def _daily_counts(coll, since: str, extra_match: Optional[dict] = None) -> dict:
+    match = {"created_at": {"$gte": since}}
+    if extra_match:
+        match.update(extra_match)
+    rows = await coll.aggregate([
+        {"$match": match},
         {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
     ]).to_list(ANALYTICS_DAYS + 1)
-    daily_attempts = await db.quiz_attempts.aggregate([
-        {"$match": {"created_at": {"$gte": since}}},
-        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
-    ]).to_list(ANALYTICS_DAYS + 1)
-    daily_signups = await db.users.aggregate([
-        {"$match": {"created_at": {"$gte": since}, "is_admin": {"$ne": True}}},
-        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
-    ]).to_list(ANALYTICS_DAYS + 1)
-    active_day_sessions = await db.sessions.aggregate([
+    return {r["_id"]: r["n"] for r in rows}
+
+async def _daily_user_sets(coll, since: str) -> list:
+    return await coll.aggregate([
         {"$match": {"created_at": {"$gte": since}}},
         {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "users": {"$addToSet": "$user_id"}}},
     ]).to_list(ANALYTICS_DAYS + 1)
-    active_day_attempts = await db.quiz_attempts.aggregate([
-        {"$match": {"created_at": {"$gte": since}}},
-        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "users": {"$addToSet": "$user_id"}}},
-    ]).to_list(ANALYTICS_DAYS + 1)
-    s_map = {r["_id"]: r["n"] for r in daily_sessions}
-    a_map = {r["_id"]: r["n"] for r in daily_attempts}
-    g_map = {r["_id"]: r["n"] for r in daily_signups}
+
+async def _analytics_daily_activity(since: str) -> list:
+    s_map = await _daily_counts(db.sessions, since)
+    a_map = await _daily_counts(db.quiz_attempts, since)
+    g_map = await _daily_counts(db.users, since, {"is_admin": {"$ne": True}})
     u_map = {}
-    for r in active_day_sessions + active_day_attempts:
+    for r in (await _daily_user_sets(db.sessions, since)) + (await _daily_user_sets(db.quiz_attempts, since)):
         u_map.setdefault(r["_id"], set()).update(r["users"])
+
     today = datetime.now(timezone.utc).date()
-    daily_activity = []
-    for i in range(ANALYTICS_DAYS - 1, -1, -1):
-        day = (today - timedelta(days=i)).isoformat()
-        daily_activity.append({
+    return [
+        {
             "date": day,
             "sessions": s_map.get(day, 0),
             "attempts": a_map.get(day, 0),
             "active_students": len(u_map.get(day, ())),
             "signups": g_map.get(day, 0),
-        })
+        }
+        for day in ((today - timedelta(days=i)).isoformat() for i in range(ANALYTICS_DAYS - 1, -1, -1))
+    ]
 
-    dist_rows = await db.quiz_attempts.aggregate([
+async def _analytics_score_distribution() -> list:
+    rows = await db.quiz_attempts.aggregate([
         {"$bucket": {
             "groupBy": "$percentage",
             "boundaries": [0, 40, 60, 80, 101],
@@ -894,13 +899,14 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
             "output": {"n": {"$sum": 1}},
         }},
     ]).to_list(10)
-    dist_map = {r["_id"]: r["n"] for r in dist_rows}
-    score_distribution = [
+    dist_map = {r["_id"]: r["n"] for r in rows}
+    return [
         {"range": label, "count": dist_map.get(b, 0)}
         for b, label in ((0, "0-39%"), (40, "40-59%"), (60, "60-79%"), (80, "80-100%"))
     ]
 
-    weakest_topics = await db.mastery.aggregate([
+async def _analytics_weakest_topics() -> list:
+    rows = await db.mastery.aggregate([
         {"$group": {
             "_id": {"subject": "$subject", "topic": "$topic"},
             "avg_score": {"$avg": "$score"},
@@ -910,7 +916,7 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
         {"$sort": {"avg_score": 1}},
         {"$limit": 10},
     ]).to_list(10)
-    weakest = [
+    return [
         {
             "subject": r["_id"]["subject"],
             "topic": r["_id"]["topic"],
@@ -918,26 +924,18 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
             "students": r["students"],
             "attempts": r["attempts"],
         }
-        for r in weakest_topics
+        for r in rows
     ]
 
+@api_router.get("/admin/analytics")
+async def admin_analytics(current_user: dict = Depends(require_admin)):
+    since = (datetime.now(timezone.utc) - timedelta(days=ANALYTICS_DAYS)).isoformat()[:10]
     return {
-        "totals": {
-            "students": total_students,
-            "active_students": active_students,
-            "new_signups": new_signups,
-            "engagement_rate": round(active_students / total_students * 100) if total_students else 0,
-            "sessions": total_sessions,
-            "questions": total_questions,
-            "quiz_attempts": total_attempts,
-            "average_score": average_score,
-            "best_score": best_score,
-            "avg_attempts_per_active": round(attempts_30d / active_students, 1) if active_students else 0,
-        },
-        "subject_breakdown": subject_breakdown,
-        "daily_activity": daily_activity,
-        "score_distribution": score_distribution,
-        "weakest_topics": weakest,
+        "totals": await _analytics_totals(since),
+        "subject_breakdown": await _analytics_subject_breakdown(),
+        "daily_activity": await _analytics_daily_activity(since),
+        "score_distribution": await _analytics_score_distribution(),
+        "weakest_topics": await _analytics_weakest_topics(),
     }
 
 @api_router.get("/")
