@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import apiClient from "@/lib/api";
 import Sidebar from "@/components/Sidebar";
 import ChatInterface from "@/components/ChatInterface";
@@ -13,6 +14,7 @@ import { Menu, Loader2 } from "lucide-react";
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const {
     sessions,
     activeSessionId,
@@ -92,6 +94,7 @@ export default function Layout() {
         setMobileOpen(false);
       }}
       quizHistoryActive={showQuizHistory}
+      onAdmin={() => navigate("/admin")}
     />
   );
 

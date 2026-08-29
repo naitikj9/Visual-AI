@@ -1,4 +1,4 @@
-import { Plus, MessageSquare, Trash2, ImageIcon, Clock, GraduationCap, LogOut, BarChart3, Sun, Moon } from "lucide-react";
+import { Plus, MessageSquare, Trash2, ImageIcon, Clock, GraduationCap, LogOut, BarChart3, Sun, Moon, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
@@ -114,7 +114,7 @@ function SessionItem({ session, isActive, onSelect, onDelete }) {
   );
 }
 
-export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive }) {
+export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat, onDelete, loading, user, onLogout, onQuizHistory, quizHistoryActive, onAdmin }) {
   const { theme, toggleTheme } = useTheme();
 
   const renderSessionList = () => {
@@ -169,6 +169,17 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
           <BarChart3 className="h-3.5 w-3.5" />
           Progress
         </Button>
+        {user?.is_admin && (
+          <Button
+            onClick={onAdmin}
+            variant="outline"
+            className="w-full justify-center gap-2 rounded-xl h-9 mt-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98]"
+            data-testid="admin-analytics-btn"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Analytics
+          </Button>
+        )}
       </div>
 
       <Separator className="mx-4" />

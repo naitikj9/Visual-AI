@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import Layout from "@/components/Layout";
 import AuthPage from "@/components/AuthPage";
 import SharedView from "@/components/SharedView";
+import AdminDashboard from "@/components/admin/AdminDashboard";
 import { Loader2 } from "lucide-react";
 
 function ProtectedRoute({ children }) {
@@ -33,6 +34,19 @@ function AuthRoute() {
   return user ? <Navigate to="/" replace /> : <AuthPage />;
 }
 
+function AdminRoute() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return user.is_admin ? <AdminDashboard /> : <Navigate to="/" replace />;
+}
+
 function App() {
   return (
     <ThemeProvider>
@@ -42,6 +56,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<AuthRoute />} />
             <Route path="/share/:shareId" element={<SharedView />} />
+            <Route path="/admin" element={<AdminRoute />} />
             <Route path="/*" element={<ProtectedRoute><Layout /></ProtectedRoute>} />
           </Routes>
         </BrowserRouter>

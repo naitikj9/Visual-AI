@@ -436,5 +436,8 @@ Open `http://localhost:3000` in your browser.
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
 | GET | `/api/subjects` | List available subjects | No |
+| GET | `/api/admin/analytics` | Platform-wide analytics: totals (students/sessions/questions/attempts/scores), subject breakdown, 30-day daily activity, weakest topics across students | Admin only |
+
+**Admin role:** an admin account (`is_admin: true`) is seeded automatically on backend startup from `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars. Admins see an extra Analytics dashboard at `/admin`; regular users get 403 on admin endpoints.
 
 ---

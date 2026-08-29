@@ -110,6 +110,13 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - MEDIUM: server-side quiz score recompute (client score trusted), atomic EWMA mastery update (read-modify-write race)
   - Security: rate limiting on LLM endpoints, CORS allowlist, login throttling, demo password rotation (still in old git history), image upload MIME/size validation
 
+- **June 2026 (Admin Analytics Dashboard)**:
+  - Backend: is_admin flag on users, require_admin dependency, admin seeded on startup from ADMIN_EMAIL/ADMIN_PASSWORD (backend/.env; admin@visualai.com), /auth/me + login now return is_admin
+  - GET /api/admin/analytics: totals (students/sessions/questions/quiz attempts/avg/best), subject breakdown, 30-day daily activity, top-10 weakest topics platform-wide (mastery aggregate)
+  - Frontend: /admin route (AdminRoute guard — non-admin redirects to /), admin-only "Analytics" sidebar button, components/admin/{AdminDashboard,AdminStatCards,ActivityChart,SubjectBreakdown,WeakestTopicsPlatform}
+  - Seed: /app/backend/seed_admin_demo.py — 18 fake students (password student123, marked seed_demo:true) with sessions/attempts/mastery spread over 30 days
+  - Tests: tests/test_admin.py (5 new) — 53/53 pytest pass; curl verified 403 for non-admin; screenshots verified admin sees dashboard, demo user sees no button and /admin redirects
+
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
 - P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts

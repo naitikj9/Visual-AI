@@ -79,6 +79,12 @@ async def get_current_user(request: Request, credentials: Optional[HTTPAuthoriza
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
+async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "is_admin": 1})
+    if not user or not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
 # --- Auth Models ---
 class AuthRegister(BaseModel):
     email: str
@@ -111,7 +117,7 @@ async def register(data: AuthRegister, response: Response):
 
     token = create_token(user_id, email)
     set_auth_cookie(response, token)
-    return {"token": token, "user": {"id": user_id, "email": email}}
+    return {"token": token, "user": {"id": user_id, "email": email, "is_admin": False}}
 
 @api_router.post("/auth/login")
 async def login(data: AuthLogin, response: Response):
@@ -122,7 +128,7 @@ async def login(data: AuthLogin, response: Response):
 
     token = create_token(user["id"], user["email"])
     set_auth_cookie(response, token)
-    return {"token": token, "user": {"id": user["id"], "email": user["email"]}}
+    return {"token": token, "user": {"id": user["id"], "email": user["email"], "is_admin": bool(user.get("is_admin"))}}
 
 @api_router.post("/auth/logout")
 async def logout(response: Response):
@@ -131,7 +137,8 @@ async def logout(response: Response):
 
 @api_router.get("/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
-    return {"id": current_user["user_id"], "email": current_user["email"]}
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "is_admin": 1})
+    return {"id": current_user["user_id"], "email": current_user["email"], "is_admin": bool(user and user.get("is_admin"))}
 
 # --- Structured Response Template ---
 STRUCTURED_RESPONSE_TEMPLATE = """
@@ -793,6 +800,99 @@ async def get_mastery(current_user: dict = Depends(get_current_user)):
         grouped.setdefault(r["subject"], []).append(r)
     return {"mastery": grouped, "total_topics": len(rows)}
 
+# --- Admin Analytics ---
+ANALYTICS_DAYS = 30
+
+@api_router.get("/admin/analytics")
+async def admin_analytics(current_user: dict = Depends(require_admin)):
+    since = (datetime.now(timezone.utc) - timedelta(days=ANALYTICS_DAYS)).isoformat()[:10]
+
+    total_students = await db.users.count_documents({"is_admin": {"$ne": True}})
+    total_sessions = await db.sessions.count_documents({})
+    total_attempts = await db.quiz_attempts.count_documents({})
+
+    q_rows = await db.sessions.aggregate([
+        {"$project": {"n": {"$size": {"$filter": {
+            "input": {"$ifNull": ["$messages", []]}, "as": "m",
+            "cond": {"$eq": ["$$m.role", "user"]},
+        }}}}},
+        {"$group": {"_id": None, "total": {"$sum": "$n"}}},
+    ]).to_list(1)
+    total_questions = q_rows[0]["total"] if q_rows else 0
+
+    score_rows = await db.quiz_attempts.aggregate([
+        {"$group": {"_id": None, "avg": {"$avg": "$percentage"}, "best": {"$max": "$percentage"}}},
+    ]).to_list(1)
+    average_score = round(score_rows[0]["avg"]) if score_rows else 0
+    best_score = score_rows[0]["best"] if score_rows else 0
+
+    session_subjects = await db.sessions.aggregate([
+        {"$group": {"_id": "$subject", "sessions": {"$sum": 1}}},
+    ]).to_list(20)
+    attempt_subjects = await db.quiz_attempts.aggregate([
+        {"$group": {"_id": "$subject", "attempts": {"$sum": 1}, "avg": {"$avg": "$percentage"}}},
+    ]).to_list(20)
+    subjects = {}
+    for r in session_subjects:
+        subjects.setdefault(r["_id"] or "general", {"subject": r["_id"] or "general", "sessions": 0, "attempts": 0, "average": 0})["sessions"] = r["sessions"]
+    for r in attempt_subjects:
+        entry = subjects.setdefault(r["_id"] or "general", {"subject": r["_id"] or "general", "sessions": 0, "attempts": 0, "average": 0})
+        entry["attempts"] = r["attempts"]
+        entry["average"] = round(r["avg"])
+    subject_breakdown = sorted(subjects.values(), key=lambda s: -(s["sessions"] + s["attempts"]))
+
+    # Daily activity over the last 30 days (ISO date prefix groups)
+    daily_sessions = await db.sessions.aggregate([
+        {"$match": {"created_at": {"$gte": since}}},
+        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
+    ]).to_list(ANALYTICS_DAYS + 1)
+    daily_attempts = await db.quiz_attempts.aggregate([
+        {"$match": {"created_at": {"$gte": since}}},
+        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
+    ]).to_list(ANALYTICS_DAYS + 1)
+    s_map = {r["_id"]: r["n"] for r in daily_sessions}
+    a_map = {r["_id"]: r["n"] for r in daily_attempts}
+    today = datetime.now(timezone.utc).date()
+    daily_activity = []
+    for i in range(ANALYTICS_DAYS - 1, -1, -1):
+        day = (today - timedelta(days=i)).isoformat()
+        daily_activity.append({"date": day, "sessions": s_map.get(day, 0), "attempts": a_map.get(day, 0)})
+
+    weakest_topics = await db.mastery.aggregate([
+        {"$group": {
+            "_id": {"subject": "$subject", "topic": "$topic"},
+            "avg_score": {"$avg": "$score"},
+            "students": {"$sum": 1},
+            "attempts": {"$sum": "$attempts"},
+        }},
+        {"$sort": {"avg_score": 1}},
+        {"$limit": 10},
+    ]).to_list(10)
+    weakest = [
+        {
+            "subject": r["_id"]["subject"],
+            "topic": r["_id"]["topic"],
+            "avg_score": round(r["avg_score"], 4),
+            "students": r["students"],
+            "attempts": r["attempts"],
+        }
+        for r in weakest_topics
+    ]
+
+    return {
+        "totals": {
+            "students": total_students,
+            "sessions": total_sessions,
+            "questions": total_questions,
+            "quiz_attempts": total_attempts,
+            "average_score": average_score,
+            "best_score": best_score,
+        },
+        "subject_breakdown": subject_breakdown,
+        "daily_activity": daily_activity,
+        "weakest_topics": weakest,
+    }
+
 @api_router.get("/")
 async def root():
     return {"message": "VisualAI API is running"}
@@ -807,9 +907,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+async def seed_admin():
+    admin_email = os.environ.get("ADMIN_EMAIL")
+    admin_password = os.environ.get("ADMIN_PASSWORD")
+    if not admin_email or not admin_password:
+        return
+    existing = await db.users.find_one({"email": admin_email})
+    if existing is None:
+        await db.users.insert_one({
+            "id": str(uuid.uuid4()),
+            "email": admin_email,
+            "password_hash": hash_password(admin_password),
+            "is_admin": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+        logger.info("Admin account seeded")
+    else:
+        updates = {}
+        if not existing.get("is_admin"):
+            updates["is_admin"] = True
+        if not verify_password(admin_password, existing["password_hash"]):
+            updates["password_hash"] = hash_password(admin_password)
+        if updates:
+            await db.users.update_one({"email": admin_email}, {"$set": updates})
+
 @app.on_event("startup")
 async def ensure_indexes():
     await db.mastery.create_index([("user_id", 1), ("subject", 1), ("topic", 1)], unique=True)
+    await seed_admin()
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
