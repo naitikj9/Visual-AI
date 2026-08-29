@@ -396,6 +396,17 @@ async def append_message(session_id: str, msg: MessageModel):
         {"$push": {"messages": msg.model_dump()}, "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}},
     )
 
+async def adaptive_depth_hint(user_id: str, subject: str, text: str) -> str:
+    # Adaptive explanation depth: mastery of the incoming message's topic controls depth only
+    topic = detect_topic(subject, text)
+    if not topic:
+        return depth_hint(None)
+    mastery_doc = await db.mastery.find_one(
+        {"user_id": user_id, "subject": subject, "topic": topic},
+        {"_id": 0, "score": 1},
+    )
+    return depth_hint(mastery_doc["score"] if mastery_doc else None)
+
 @api_router.post("/sessions/{session_id}/ask", response_model=MessageModel)
 async def ask_question(session_id: str, data: MessageCreate, current_user: dict = Depends(get_current_user)):
     session = await db.sessions.find_one(
@@ -410,16 +421,7 @@ async def ask_question(session_id: str, data: MessageCreate, current_user: dict 
     has_image = bool(session.get("image_base64"))
     subject = session.get("subject", "general")
     system_message = build_tutor_system_message(subject, len(existing_messages) == 0, has_image)
-    # Adaptive explanation depth: mastery of the incoming message's topic controls depth only
-    incoming_topic = detect_topic(subject, data.text)
-    mastery_level = None
-    if incoming_topic:
-        mastery_doc = await db.mastery.find_one(
-            {"user_id": current_user["user_id"], "subject": subject, "topic": incoming_topic},
-            {"_id": 0, "score": 1},
-        )
-        mastery_level = mastery_doc["score"] if mastery_doc else None
-    system_message += "\n\n" + depth_hint(mastery_level)
+    system_message += "\n\n" + await adaptive_depth_hint(current_user["user_id"], subject, data.text)
 
     try:
         chat = LlmChat(
@@ -570,6 +572,16 @@ def parse_quiz_questions(subject: str, response_text: str) -> List[dict]:
         raise ValueError("No valid questions parsed")
     return questions
 
+def build_quiz_prompt(subject: str, messages: list, count: int) -> str:
+    convo = "\n\n".join(
+        f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['text'][:3000]}" for m in messages[-10:]
+    )
+    prompt = f"Study material / conversation:\n\n{convo if convo else '(See attached image for the study material)'}\n\nGenerate exactly {count} multiple-choice questions based on this material."
+    allowed_topics = CURRICULUM.get(subject)
+    if allowed_topics:
+        prompt += f"\n\nAllowed topics — tag each question with exactly one of these, verbatim: {', '.join(allowed_topics)}"
+    return prompt
+
 @api_router.post("/sessions/{session_id}/quiz")
 async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict = Depends(get_current_user)):
     session = await db.sessions.find_one(
@@ -584,13 +596,7 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
 
     count = max(3, min(data.count or 5, 10))
     subject = session.get("subject", "general")
-    convo = "\n\n".join(
-        f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['text'][:3000]}" for m in messages[-10:]
-    )
-    prompt = f"Study material / conversation:\n\n{convo if convo else '(See attached image for the study material)'}\n\nGenerate exactly {count} multiple-choice questions based on this material."
-    allowed_topics = CURRICULUM.get(subject)
-    if allowed_topics:
-        prompt += f"\n\nAllowed topics — tag each question with exactly one of these, verbatim: {', '.join(allowed_topics)}"
+    prompt = build_quiz_prompt(subject, messages, count)
 
     try:
         chat = LlmChat(

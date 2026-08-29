@@ -5,130 +5,53 @@ import ChatInterface from "@/components/ChatInterface";
 import EmptyState from "@/components/EmptyState";
 import SubjectPicker from "@/components/SubjectPicker";
 import QuizHistory from "@/components/QuizHistory";
+import useSessions from "@/hooks/useSessions";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
-import { toast } from "sonner";
+import { Menu, Loader2 } from "lucide-react";
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const [sessions, setSessions] = useState([]);
-  const [activeSessionId, setActiveSessionId] = useState(null);
-  const [activeSession, setActiveSession] = useState(null);
+  const {
+    sessions,
+    activeSessionId,
+    setActiveSessionId,
+    activeSession,
+    loading,
+    createSession,
+    deleteSession,
+    updateSubject,
+    refreshSession,
+  } = useSessions();
   const [subjects, setSubjects] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showQuizHistory, setShowQuizHistory] = useState(false);
-
-  const fetchSessions = useCallback(async () => {
-    try {
-      const res = await apiClient.get("/sessions");
-      setSessions(res.data);
-    } catch {
-      toast.error("Failed to load sessions");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchSession = useCallback(async (id) => {
-    try {
-      const res = await apiClient.get(`/sessions/${id}`);
-      setActiveSession(res.data);
-    } catch {
-      toast.error("Failed to load session");
-    }
-  }, []);
 
   const fetchSubjects = useCallback(async () => {
     try {
       const res = await apiClient.get("/subjects");
       setSubjects(res.data);
-    } catch (err) {
+    } catch {
       // non-blocking: subject list stays empty, chat still works
-      console.error("Failed to load subjects:", err);
     }
   }, []);
 
   useEffect(() => {
-    fetchSessions();
     fetchSubjects();
-  }, [fetchSessions, fetchSubjects]);
+  }, [fetchSubjects]);
 
-  useEffect(() => {
-    if (activeSessionId) {
-      fetchSession(activeSessionId);
-    } else {
-      setActiveSession(null);
-    }
-  }, [activeSessionId, fetchSession]);
-
-  const createSession = async (subject) => {
-    try {
-      const res = await apiClient.post("/sessions", { title: "New Chat", subject });
-      setSessions((prev) => [
-        { id: res.data.id, title: res.data.title, subject: res.data.subject, has_image: false, message_count: 0, created_at: res.data.created_at, updated_at: res.data.updated_at },
-        ...prev,
-      ]);
-      setActiveSessionId(res.data.id);
+  const startNewChat = async (subject) => {
+    const created = await createSession(subject);
+    if (created) {
       setShowQuizHistory(false);
       setMobileOpen(false);
-    } catch (err) {
-      toast.error("Failed to create session");
-    }
-  };
-
-  // "New Chat" button opens the subject picker
-  const handleNewChat = () => {
-    setPickerOpen(true);
-  };
-
-  // Subject selected from picker — create session
-  const handleSubjectPicked = (subject) => {
-    createSession(subject);
-  };
-
-  // Subject selected from empty state — create session directly
-  const handleEmptyStateNewChat = (subject) => {
-    createSession(subject);
-  };
-
-  const deleteSession = async (id) => {
-    try {
-      await apiClient.delete(`/sessions/${id}`);
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-      if (activeSessionId === id) {
-        setActiveSessionId(null);
-        setActiveSession(null);
-      }
-      toast.success("Chat deleted");
-    } catch (err) {
-      toast.error("Failed to delete session");
-    }
-  };
-
-  const updateSubject = async (sessionId, subject) => {
-    try {
-      await apiClient.patch(`/sessions/${sessionId}/subject`, { subject });
-      await fetchSession(sessionId);
-      await fetchSessions();
-      toast.success("Subject updated");
-    } catch (err) {
-      toast.error("Failed to update subject");
-    }
-  };
-
-  const refreshSession = async () => {
-    if (activeSessionId) {
-      await fetchSession(activeSessionId);
-      await fetchSessions();
     }
   };
 
   const renderMainContent = () => {
-    if (showQuizHistory) return <QuizHistory onRevise={(subject) => createSession(subject)} />;
+    if (showQuizHistory) return <QuizHistory onRevise={startNewChat} />;
     if (activeSession) {
       return (
         <ChatInterface
@@ -139,7 +62,14 @@ export default function Layout() {
         />
       );
     }
-    return <EmptyState onNewChat={handleEmptyStateNewChat} subjects={subjects} />;
+    if (activeSessionId) {
+      return (
+        <div className="flex-1 flex items-center justify-center" data-testid="session-loading">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      );
+    }
+    return <EmptyState onNewChat={startNewChat} subjects={subjects} />;
   };
 
   const sidebarContent = (
@@ -151,7 +81,7 @@ export default function Layout() {
         setShowQuizHistory(false);
         setMobileOpen(false);
       }}
-      onNewChat={handleNewChat}
+      onNewChat={() => setPickerOpen(true)}
       onDelete={deleteSession}
       loading={loading}
       user={user}
@@ -181,11 +111,7 @@ export default function Layout() {
       </Sheet>
 
       {/* Subject picker dialog */}
-      <SubjectPicker
-        open={pickerOpen}
-        onClose={setPickerOpen}
-        onSelect={handleSubjectPicked}
-      />
+      <SubjectPicker open={pickerOpen} onClose={setPickerOpen} onSelect={startNewChat} />
 
       {/* Main content */}
       <main className="flex flex-col h-full overflow-hidden" data-testid="main-content">

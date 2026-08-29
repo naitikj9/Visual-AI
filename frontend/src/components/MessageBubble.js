@@ -17,6 +17,10 @@ const CODE_BLOCK_BASE_STYLE = {
   borderRadius: 0,
   borderTop: "1px solid hsl(var(--border))",
 };
+const CODE_BLOCK_STYLES = {
+  light: { ...CODE_BLOCK_BASE_STYLE, background: CODE_BG.light },
+  dark: { ...CODE_BLOCK_BASE_STYLE, background: CODE_BG.dark },
+};
 
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
@@ -42,7 +46,7 @@ function CopyButton({ text }) {
   );
 }
 
-function CodeBlock({ inline, className, children, ...props }) {
+function CodeBlock({ inline, className, children, node, ...props }) {
   const [expanded, setExpanded] = useState(false);
   const { theme } = useTheme();
   const match = /language-(\w+)/.exec(className || "");
@@ -76,7 +80,7 @@ function CodeBlock({ inline, className, children, ...props }) {
             style={theme === "dark" ? oneDark : oneLight}
             language={lang}
             PreTag="div"
-            customStyle={{ ...CODE_BLOCK_BASE_STYLE, background: CODE_BG[theme] || CODE_BG.light }}
+            customStyle={CODE_BLOCK_STYLES[theme] || CODE_BLOCK_STYLES.light}
             codeTagProps={CODE_TAG_PROPS}
             {...props}
           >

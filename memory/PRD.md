@@ -100,6 +100,16 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Frontend regression passed (iteration_12.json): 100% — Progress panel (stats, recommended topic, Focus Areas, chart, attempts), Start learning flow, chat/AI response, session switch/delete, dark mode persistence, logout/auth redirects
   - Data note (not a bug): demo user's 3 old quiz attempts predate the mastery collection, so topic-mastery-section is hidden for them (renders only when mastery rows exist; wiring verified by test_mastery.py)
 
+- **June 2026 (code review round 3 — external report applied)**:
+  - Applied: console.error removed (usePdfExport, AuthContext, Layout); MessageBubble precomputed CODE_BLOCK_STYLES + `node` prop excluded from DOM spread; PdfExportView markdown components hoisted to module constant
+  - Complexity splits: Layout → hooks/useSessions.js (session CRUD + stale-response guards); ChatInterface → ChatMessages.js + hooks/useImageAttachment.js; QuizHistory → components/progress/{StatCards,RecommendedTopicCard,FocusAreas,WeakTopicsMastery,ScoreProgressChart,AttemptsList,progressUtils}; AuthPage → AuthForm.js + AuthVisualPanel.js; useVoiceRecorder buildRecordingBlob helper; backend adaptive_depth_hint() + build_quiz_prompt() extracted
+  - BONUS BUG FIX: stale-session race — sending a question in chat A then switching to chat B no longer refreshes the wrong view (activeIdRef guards in useSessions); session switch now shows a loader instead of stale messages
+  - SKIPPED (false positives, justified): Python `is None`/`is not None` → `==` (PEP 8 correct idiom, `== None` is ruff E711); "missing hook deps" (module imports/constants/refs/setState are not reactive deps — CRA ESLint exhaustive-deps compiles clean)
+  - Verified: 48/48 backend pytest post-refactor + full frontend regression 100% (iteration_13.json), all data-testids preserved
+- **Pending from security audit + internal code review (user has not picked yet)**:
+  - MEDIUM: server-side quiz score recompute (client score trusted), atomic EWMA mastery update (read-modify-write race)
+  - Security: rate limiting on LLM endpoints, CORS allowlist, login throttling, demo password rotation (still in old git history), image upload MIME/size validation
+
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
 - P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts

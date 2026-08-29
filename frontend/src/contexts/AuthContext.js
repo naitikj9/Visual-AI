@@ -30,8 +30,8 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await apiClient.post("/auth/logout");
-    } catch (err) {
-      console.error("Logout request failed (logging out locally anyway):", err);
+    } catch {
+      // log out locally regardless of server response
     }
     setUser(null);
   }, []);

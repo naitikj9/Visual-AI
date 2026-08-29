@@ -69,6 +69,19 @@ function MdCode({ inline, className, children }) {
   );
 }
 
+const PDF_MD_COMPONENTS = {
+  code: MdCode,
+  h1: ({ children }) => <h1 style={{ fontSize: "15px", fontWeight: 700, margin: "14px 0 6px" }}>{children}</h1>,
+  h2: ({ children }) => <h2 style={{ fontSize: "14px", fontWeight: 700, margin: "14px 0 6px" }}>{children}</h2>,
+  h3: ({ children }) => <h3 style={{ fontSize: "12.5px", fontWeight: 700, margin: "10px 0 4px" }}>{children}</h3>,
+  p: ({ children }) => <p style={{ margin: "0 0 8px" }}>{children}</p>,
+  ul: ({ children }) => <ul style={{ paddingLeft: "18px", margin: "0 0 8px" }}>{children}</ul>,
+  ol: ({ children }) => <ol style={{ paddingLeft: "18px", margin: "0 0 8px" }}>{children}</ol>,
+  table: ({ children }) => <table style={{ borderCollapse: "collapse", fontSize: "10.5px", margin: "8px 0" }}>{children}</table>,
+  th: ({ children }) => <th style={{ border: "1px solid #e5e5e5", padding: "5px 9px", background: "#fafafa", textAlign: "left" }}>{children}</th>,
+  td: ({ children }) => <td style={{ border: "1px solid #e5e5e5", padding: "5px 9px" }}>{children}</td>,
+};
+
 export default function PdfExportView({ session, subjectName, innerRef }) {
   const imageSrc = session.image_base64
     ? `data:${session.image_mime || "image/jpeg"};base64,${session.image_base64}`
@@ -96,20 +109,7 @@ export default function PdfExportView({ session, subjectName, innerRef }) {
         ) : (
           <div key={msg.id} style={styles.aiBlock}>
             <div style={{ ...styles.role, color: "#737373" }}>VisualAI Tutor</div>
-            <ReactMarkdown
-              components={{
-                code: MdCode,
-                h1: ({ children }) => <h1 style={{ fontSize: "15px", fontWeight: 700, margin: "14px 0 6px" }}>{children}</h1>,
-                h2: ({ children }) => <h2 style={{ fontSize: "14px", fontWeight: 700, margin: "14px 0 6px" }}>{children}</h2>,
-                h3: ({ children }) => <h3 style={{ fontSize: "12.5px", fontWeight: 700, margin: "10px 0 4px" }}>{children}</h3>,
-                p: ({ children }) => <p style={{ margin: "0 0 8px" }}>{children}</p>,
-                ul: ({ children }) => <ul style={{ paddingLeft: "18px", margin: "0 0 8px" }}>{children}</ul>,
-                ol: ({ children }) => <ol style={{ paddingLeft: "18px", margin: "0 0 8px" }}>{children}</ol>,
-                table: ({ children }) => <table style={{ borderCollapse: "collapse", fontSize: "10.5px", margin: "8px 0" }}>{children}</table>,
-                th: ({ children }) => <th style={{ border: "1px solid #e5e5e5", padding: "5px 9px", background: "#fafafa", textAlign: "left" }}>{children}</th>,
-                td: ({ children }) => <td style={{ border: "1px solid #e5e5e5", padding: "5px 9px" }}>{children}</td>,
-              }}
-            >
+            <ReactMarkdown components={PDF_MD_COMPONENTS}>
               {msg.text}
             </ReactMarkdown>
           </div>

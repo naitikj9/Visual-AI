@@ -38,8 +38,7 @@ export default function usePdfExport(session) {
           .from(exportRef.current)
           .save();
         toast.success("PDF downloaded");
-      } catch (err) {
-        console.error("PDF export failed:", err);
+      } catch {
         toast.error("Failed to export PDF");
       } finally {
         setExporting(false);

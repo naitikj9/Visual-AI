@@ -1,0 +1,27 @@
+{
+  "summary": "Post-refactor regression pass (frontend only, per request). All flows in the refactored components work correctly: AuthForm (login, wrong-password error, switch button), Layout+useSessions (list load, create, delete, switch, refresh), ChatInterface+ChatMessages (new chat, subject picker via pick-subject-dsa, question-input/send-btn, optimistic user bubble, typing indicator, GPT-4o response with markdown), MessageBubble (code-block toggle + copy), Progress panel refactor into components/progress/* (quiz-history-stats, recommended-topic + start-learning-btn, weak-topics-section, weakest-callout, revise-btn-dsa, quiz-history-chart, quiz-attempts-list all render), QuizView (5 questions generated, options selectable, submit enabled, quiz-score displayed), share-btn copies /share/{id} link and public share URL loads read-only view, export-pdf-btn triggers PDF download, theme-toggle-btn toggles dark and persists across reload, logout redirects to /login, unauth root redirects to /login. Stale-session guard in useSessions.refreshSession/fetchSession works correctly - after sending Q in chat A and immediately switching to chat B, chat B loads its own 12 real messages (not chat A's 4-message state), confirming activeIdRef guard prevents cross-session bleed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Chat session switching", "issues": ["When switching from chat A (with pending optimistic message) to chat B, chat B briefly shows chat A's stale messages (~2s) until B's fetchSession resolves. Not a functional bug (stale guard prevents A's AI response from being applied to B), but a UX polish: consider clearing activeSession or showing a skeleton loader when activeSessionId changes and the new session's data hasn't arrived yet."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_13.json"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "useSessions.js: activeIdRef pattern is correct and idiomatic; refreshSession(originSessionId) skipping fetchSession when target != active is the right fix. Consider also clearing activeSession to null (or setting a lightweight placeholder) inside the setActiveSessionId effect before fetchSession resolves to avoid the stale-render flash noted in design_issues.",
+    "ChatInterface split with useImageAttachment hook and ChatMessages subcomponent renders identically to previous iteration - all data-testids preserved.",
+    "components/progress/*: all six subcomponents cleanly separated; StatCards/RecommendedTopicCard/FocusAreas/WeakTopicsMastery/ScoreProgressChart/AttemptsList each render as expected with preserved testids.",
+    "AuthForm/AuthVisualPanel split works; auth-error shows 'Invalid email or password' correctly on wrong password; auth-switch-btn resets error state on toggle."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request; 48/48 pytest passed post-refactor per prior report)", "frontend": "100% on all requested regression flows"},
+  "test_credentials": "demo@visualai.com / demo1234 (from /app/memory/test_credentials.md) - login confirmed via httpOnly cookies (no localStorage token)",
+  "seed_data_creation": "Created 1 test 'New Chat' DSA session for stale-session test and cleaned it up via delete-session-* button. Sent 1 quiz attempt on existing 'What is a stack?' session (demo data - acceptable). Shared link generated for existing session (not cleaned - share links are idempotent).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Refactor is regression-clean. Selectors confirmed: [data-testid='pick-subject-dsa'] (not subject-picker-dsa) for subject picker cards, [data-testid='quiz-history-btn'] for Progress nav (not progress-nav-btn), [data-testid='question-input'] is <input>, [data-testid='send-btn'] for send, [data-testid^='session-item-'] for sessions, [data-testid^='delete-session-'] for delete. Share/PDF/Quiz all work end-to-end. Note: switching sessions while a previous session's AI response is in-flight briefly shows stale messages (~1-2s) before new session's fetch resolves - the stale-response guard prevents CROSS-SESSION BLEED (A's answer never lands in B), which is what was fixed.",
+  "rca of the issue": "N/A - no bugs found. The stale-session guard (useSessions.js lines 24-32 and 86-92) correctly compares activeIdRef.current against the target session id before applying fetch results, preventing chat A's AI response from replacing chat B's content when the user switches mid-flight."
+}

@@ -5,6 +5,11 @@ import { toast } from "sonner";
 const MIN_AUDIO_BLOB_BYTES = 800;
 const TIMER_TICK_MS = 1000;
 
+function buildRecordingBlob(chunks, mime) {
+  const blob = new Blob(chunks, { type: mime || "audio/webm" });
+  return blob.size >= MIN_AUDIO_BLOB_BYTES ? blob : null;
+}
+
 export default function useVoiceRecorder(onTranscribed) {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -49,8 +54,8 @@ export default function useVoiceRecorder(onTranscribed) {
         setRecording(false);
         setRecSeconds(0);
         if (cancelledRef.current) return;
-        const blob = new Blob(chunksRef.current, { type: mime || "audio/webm" });
-        if (blob.size < MIN_AUDIO_BLOB_BYTES) {
+        const blob = buildRecordingBlob(chunksRef.current, mime);
+        if (!blob) {
           toast.error("Recording too short — try again");
           return;
         }
