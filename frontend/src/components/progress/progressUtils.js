@@ -1,5 +1,5 @@
 export const SUBJECT_NAMES = { general: "General", dsa: "DSA", dbms: "DBMS", ml: "ML", os: "OS", cn: "CN" };
-export const REVISABLE_SUBJECTS = ["dsa", "dbms"];
+export const REVISABLE_SUBJECTS = ["dsa"];
 export const GOOD_SCORE_PCT = 80;
 export const OK_SCORE_PCT = 50;
 export const MIN_BAR_WIDTH_PCT = 3;

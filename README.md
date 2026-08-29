@@ -28,7 +28,7 @@ VisualAI bridges the gap between static educational content and personalized tut
 **Core Tutoring**
 - **Multi-modal Input** -- Ask questions via text, voice, or upload images (diagrams, code, handwritten problems)
 - **Voice Input (Whisper)** -- Speak your question with the mic button; audio is transcribed by OpenAI Whisper and dropped straight into the composer
-- **Subject-Specific Tutoring** -- Specialized tutors for DSA and DBMS with domain-aware prompts (ML, OS, CN coming soon)
+- **Subject-Specific Tutoring** -- Specialized tutor for DSA with domain-aware prompts (DBMS, ML, OS, CN coming soon)
 - **Structured First Response** -- Initial answers follow a 6-section academic format (Problem Statement, Approaches, Complexity Analysis, Code, Code Explanation, Summary)
 - **Conversational Follow-ups** -- Follow-up questions get natural, context-aware responses like a real tutor (sliding window of last 8 messages)
 - **Syntax-Highlighted Code** -- Code blocks render with proper highlighting (light & dark themes) and one-click copy

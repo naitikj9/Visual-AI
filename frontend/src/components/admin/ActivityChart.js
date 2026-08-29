@@ -1,4 +1,4 @@
-import { AreaChart, Area, XAxis, YAxis, Tooltip as RTooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
+import { ComposedChart, Area, Line, XAxis, YAxis, Tooltip as RTooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { Activity } from "lucide-react";
 
 const CHART_MARGIN = { top: 6, right: 8, left: -22, bottom: 0 };
@@ -28,7 +28,7 @@ export default function ActivityChart({ dailyActivity }) {
       </div>
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={CHART_MARGIN}>
+          <ComposedChart data={data} margin={CHART_MARGIN}>
             <defs>
               <linearGradient id="gradSessions" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
@@ -46,7 +46,8 @@ export default function ActivityChart({ dailyActivity }) {
             <Legend wrapperStyle={LEGEND_STYLE} />
             <Area type="monotone" dataKey="sessions" name="Sessions" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#gradSessions)" />
             <Area type="monotone" dataKey="attempts" name="Quiz Attempts" stroke="#f59e0b" strokeWidth={2} fill="url(#gradAttempts)" />
-          </AreaChart>
+            <Line type="monotone" dataKey="active_students" name="Active Students" stroke="#10b981" strokeWidth={2} dot={false} />
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </div>

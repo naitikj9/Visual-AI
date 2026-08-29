@@ -271,7 +271,7 @@ class SubjectUpdate(BaseModel):
 async def get_subjects():
     return [
         {"id": "dsa", "name": "DSA", "desc": "Data Structures & Algorithms", "active": True},
-        {"id": "dbms", "name": "DBMS", "desc": "Database Management Systems", "active": True},
+        {"id": "dbms", "name": "DBMS", "desc": "Database Management Systems", "active": False},
         {"id": "ml", "name": "Machine Learning", "desc": "ML, Deep Learning & AI", "active": False},
         {"id": "os", "name": "Operating Systems", "desc": "Processes, Memory & Scheduling", "active": False},
         {"id": "cn", "name": "Computer Networks", "desc": "Protocols, Layers & Security", "active": False},
@@ -811,6 +811,12 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
     total_sessions = await db.sessions.count_documents({})
     total_attempts = await db.quiz_attempts.count_documents({})
 
+    active_session_users = await db.sessions.distinct("user_id", {"created_at": {"$gte": since}})
+    active_attempt_users = await db.quiz_attempts.distinct("user_id", {"created_at": {"$gte": since}})
+    active_students = len(set(active_session_users) | set(active_attempt_users))
+    new_signups = await db.users.count_documents({"is_admin": {"$ne": True}, "created_at": {"$gte": since}})
+    attempts_30d = await db.quiz_attempts.count_documents({"created_at": {"$gte": since}})
+
     q_rows = await db.sessions.aggregate([
         {"$project": {"n": {"$size": {"$filter": {
             "input": {"$ifNull": ["$messages", []]}, "as": "m",
@@ -850,13 +856,49 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
         {"$match": {"created_at": {"$gte": since}}},
         {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
     ]).to_list(ANALYTICS_DAYS + 1)
+    daily_signups = await db.users.aggregate([
+        {"$match": {"created_at": {"$gte": since}, "is_admin": {"$ne": True}}},
+        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "n": {"$sum": 1}}},
+    ]).to_list(ANALYTICS_DAYS + 1)
+    active_day_sessions = await db.sessions.aggregate([
+        {"$match": {"created_at": {"$gte": since}}},
+        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "users": {"$addToSet": "$user_id"}}},
+    ]).to_list(ANALYTICS_DAYS + 1)
+    active_day_attempts = await db.quiz_attempts.aggregate([
+        {"$match": {"created_at": {"$gte": since}}},
+        {"$group": {"_id": {"$substrBytes": ["$created_at", 0, 10]}, "users": {"$addToSet": "$user_id"}}},
+    ]).to_list(ANALYTICS_DAYS + 1)
     s_map = {r["_id"]: r["n"] for r in daily_sessions}
     a_map = {r["_id"]: r["n"] for r in daily_attempts}
+    g_map = {r["_id"]: r["n"] for r in daily_signups}
+    u_map = {}
+    for r in active_day_sessions + active_day_attempts:
+        u_map.setdefault(r["_id"], set()).update(r["users"])
     today = datetime.now(timezone.utc).date()
     daily_activity = []
     for i in range(ANALYTICS_DAYS - 1, -1, -1):
         day = (today - timedelta(days=i)).isoformat()
-        daily_activity.append({"date": day, "sessions": s_map.get(day, 0), "attempts": a_map.get(day, 0)})
+        daily_activity.append({
+            "date": day,
+            "sessions": s_map.get(day, 0),
+            "attempts": a_map.get(day, 0),
+            "active_students": len(u_map.get(day, ())),
+            "signups": g_map.get(day, 0),
+        })
+
+    dist_rows = await db.quiz_attempts.aggregate([
+        {"$bucket": {
+            "groupBy": "$percentage",
+            "boundaries": [0, 40, 60, 80, 101],
+            "default": "other",
+            "output": {"n": {"$sum": 1}},
+        }},
+    ]).to_list(10)
+    dist_map = {r["_id"]: r["n"] for r in dist_rows}
+    score_distribution = [
+        {"range": label, "count": dist_map.get(b, 0)}
+        for b, label in ((0, "0-39%"), (40, "40-59%"), (60, "60-79%"), (80, "80-100%"))
+    ]
 
     weakest_topics = await db.mastery.aggregate([
         {"$group": {
@@ -882,14 +924,19 @@ async def admin_analytics(current_user: dict = Depends(require_admin)):
     return {
         "totals": {
             "students": total_students,
+            "active_students": active_students,
+            "new_signups": new_signups,
+            "engagement_rate": round(active_students / total_students * 100) if total_students else 0,
             "sessions": total_sessions,
             "questions": total_questions,
             "quiz_attempts": total_attempts,
             "average_score": average_score,
             "best_score": best_score,
+            "avg_attempts_per_active": round(attempts_30d / active_students, 1) if active_students else 0,
         },
         "subject_breakdown": subject_breakdown,
         "daily_activity": daily_activity,
+        "score_distribution": score_distribution,
         "weakest_topics": weakest,
     }
 

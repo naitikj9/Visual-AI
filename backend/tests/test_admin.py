@@ -59,11 +59,16 @@ def test_analytics_payload_shape():
     assert r.status_code == 200, r.text
     data = r.json()
     totals = data["totals"]
-    for key in ("students", "sessions", "questions", "quiz_attempts", "average_score", "best_score"):
+    for key in (
+        "students", "active_students", "new_signups", "engagement_rate",
+        "sessions", "questions", "quiz_attempts", "average_score", "best_score",
+        "avg_attempts_per_active",
+    ):
         assert key in totals
         assert totals[key] >= 0
     assert isinstance(data["subject_breakdown"], list)
     assert isinstance(data["weakest_topics"], list)
+    assert isinstance(data["score_distribution"], list)
     assert len(data["daily_activity"]) == 30
     for day in data["daily_activity"]:
-        assert set(day.keys()) == {"date", "sessions", "attempts"}
+        assert set(day.keys()) == {"date", "sessions", "attempts", "active_students", "signups"}

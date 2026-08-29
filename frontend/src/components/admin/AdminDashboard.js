@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import AdminStatCards from "@/components/admin/AdminStatCards";
 import ActivityChart from "@/components/admin/ActivityChart";
+import SignupsChart from "@/components/admin/SignupsChart";
+import ScoreDistribution from "@/components/admin/ScoreDistribution";
 import SubjectBreakdown from "@/components/admin/SubjectBreakdown";
 import WeakestTopicsPlatform from "@/components/admin/WeakestTopicsPlatform";
 
@@ -59,6 +61,10 @@ export default function AdminDashboard() {
           <div className="space-y-6 stagger-children">
             <AdminStatCards totals={data.totals} />
             <ActivityChart dailyActivity={data.daily_activity} />
+            <div className="grid lg:grid-cols-2 gap-6">
+              <SignupsChart dailyActivity={data.daily_activity} />
+              <ScoreDistribution distribution={data.score_distribution || []} />
+            </div>
             <div className="grid lg:grid-cols-2 gap-6">
               <SubjectBreakdown subjects={data.subject_breakdown} />
               <WeakestTopicsPlatform topics={data.weakest_topics} />

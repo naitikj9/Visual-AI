@@ -117,6 +117,13 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Seed: /app/backend/seed_admin_demo.py — 18 fake students (password student123, marked seed_demo:true) with sessions/attempts/mastery spread over 30 days
   - Tests: tests/test_admin.py (5 new) — 53/53 pytest pass; curl verified 403 for non-admin; screenshots verified admin sees dashboard, demo user sees no button and /admin redirects
 
+- **June 2026 (DBMS off + Analytics scale-up)**:
+  - DBMS subject deactivated: /api/subjects active:false (shows under "Coming soon"), SubjectPicker DSA-only, REVISABLE_SUBJECTS=["dsa"]; existing DBMS chats keep working; README updated
+  - Analytics data scaled: seed_admin_demo.py rewritten — 1960 new students (total ~2004), 376 active in 30d, 943 sessions, 1299 attempts, 2159+ mastery rows; batched insert_many; idempotent (skips if >=1000 seeded)
+  - New metrics in GET /api/admin/analytics: active_students (30d distinct), new_signups (30d), engagement_rate, avg_attempts_per_active, daily_activity now has active_students + signups per day, score_distribution buckets (0-39/40-59/60-79/80-100)
+  - Frontend: 10 stat cards, ActivityChart with 3 series (sessions/attempts/active students), new SignupsChart (bar), new ScoreDistribution component
+  - Tested: 5/5 admin pytest (payload shape updated), curl verified totals, screenshots verified full dashboard render
+
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
 - P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts

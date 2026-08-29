@@ -1,4 +1,4 @@
-import { Code, Database } from "lucide-react";
+import { Code } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -8,7 +8,6 @@ import {
 
 const SUBJECT_OPTIONS = [
   { id: "dsa", name: "DSA", desc: "Data Structures & Algorithms", icon: Code },
-  { id: "dbms", name: "DBMS", desc: "Database Management Systems", icon: Database },
 ];
 
 export default function SubjectPicker({ open, onClose, onSelect }) {
