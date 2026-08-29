@@ -167,7 +167,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNewChat
           data-testid="quiz-history-btn"
         >
           <BarChart3 className="h-3.5 w-3.5" />
-          Quiz History
+          Progress
         </Button>
       </div>
 

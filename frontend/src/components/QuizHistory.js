@@ -63,8 +63,8 @@ export default function QuizHistory({ onRevise }) {
 
   const { attempts, stats } = data;
   const subjectStats = stats.subjects || [];
-  const topicMastery = stats.topics || [];
-  const recommended = stats.recommended_topic || null;
+  const weakTopics = stats.weak_topics || [];
+  const recommended = stats.recommended_next || null;
   const weakest = subjectStats.length > 0 && subjectStats[0].average < GOOD_SCORE_PCT ? subjectStats[0] : null;
   const chartData = [...attempts]
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -80,8 +80,8 @@ export default function QuizHistory({ onRevise }) {
     <div className="flex-1 overflow-y-auto" data-testid="quiz-history">
       <div className="max-w-3xl mx-auto p-4 md:p-8">
         <div className="mb-8 animate-fade-in-up">
-          <h1 className="font-display text-2xl font-bold tracking-tight">Quiz History</h1>
-          <p className="text-sm text-muted-foreground mt-1">Track your progress across every quiz attempt.</p>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Progress</h1>
+          <p className="text-sm text-muted-foreground mt-1">Your quiz scores, topic mastery, and what to study next.</p>
         </div>
 
         {attempts.length === 0 ? (
@@ -91,7 +91,8 @@ export default function QuizHistory({ onRevise }) {
             </div>
             <p className="font-display text-base font-bold mb-1">No quiz attempts yet</p>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-              Open a chat, hit <span className="font-semibold text-foreground">Quiz Me</span>, and your scores will show up here.
+              Take your first quiz to start tracking progress — open a chat, hit{" "}
+              <span className="font-semibold text-foreground">Quiz Me</span>, and your scores and topic mastery will show up here.
             </p>
           </div>
         ) : (
@@ -117,9 +118,9 @@ export default function QuizHistory({ onRevise }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-primary/70">Recommended next topic</p>
-                  <p className="font-display text-base font-bold truncate">{recommended.topic}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {SUBJECT_NAMES[recommended.subject] || recommended.subject} · mastery {recommended.score}% · {recommended.attempts} quiz{recommended.attempts !== 1 ? "zes" : ""}
+                  <p className="font-display text-base font-bold capitalize truncate">{recommended.topic}</p>
+                  <p className="text-[11px] text-muted-foreground" data-testid="recommended-reason">
+                    {SUBJECT_NAMES[recommended.subject] || recommended.subject} · {recommended.reason}
                   </p>
                 </div>
                 {REVISABLE_SUBJECTS.includes(recommended.subject) && (
@@ -191,37 +192,40 @@ export default function QuizHistory({ onRevise }) {
               </div>
             )}
 
-            {/* Per-topic mastery */}
-            {topicMastery.length > 0 && (
+            {/* Per-topic mastery — weakest first */}
+            {weakTopics.length > 0 && (
               <div className="rounded-2xl border bg-card p-4 shadow-sm" data-testid="topic-mastery-section">
                 <div className="flex items-center gap-2 mb-1">
                   <Layers className="h-4 w-4 text-primary" />
-                  <p className="text-sm font-semibold">Topic Mastery</p>
+                  <p className="text-sm font-semibold">Weak Topics</p>
                 </div>
                 <p className="text-[11px] text-muted-foreground mb-4">Your mastery of each concept tested in quizzes — weakest first.</p>
                 <div className="space-y-3">
-                  {topicMastery.map((t) => (
-                    <div key={`${t.subject}-${t.topic}`} data-testid={`topic-mastery-${t.topic}`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-xs font-semibold truncate">{t.topic}</span>
-                          <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded shrink-0">
-                            {SUBJECT_NAMES[t.subject] || t.subject}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
-                            {t.attempts} quiz{t.attempts !== 1 ? "zes" : ""}
-                          </span>
+                  {weakTopics.map((t) => {
+                    const pct = Math.round(t.score * 100);
+                    return (
+                      <div key={`${t.subject}-${t.topic}`} data-testid={`topic-mastery-${t.topic}`}>
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-semibold capitalize truncate">{t.topic}</span>
+                            <span className="text-[9px] font-semibold uppercase bg-primary/10 text-primary/80 px-1.5 py-0.5 rounded shrink-0">
+                              {SUBJECT_NAMES[t.subject] || t.subject}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground shrink-0">
+                              {t.attempts} quiz{t.attempts !== 1 ? "zes" : ""}
+                            </span>
+                          </div>
+                          <span className={cn("text-xs font-bold tabular-nums shrink-0", pctColor(pct))}>{pct}%</span>
                         </div>
-                        <span className={cn("text-xs font-bold tabular-nums shrink-0", pctColor(t.score))}>{t.score}%</span>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className={cn("h-full rounded-full transition-[width] duration-700", barColor(pct))}
+                            style={{ width: `${Math.max(pct, MIN_BAR_WIDTH_PCT)}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={cn("h-full rounded-full transition-[width] duration-700", barColor(t.score))}
-                          style={{ width: `${Math.max(t.score, MIN_BAR_WIDTH_PCT)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

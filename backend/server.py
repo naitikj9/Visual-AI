@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 from emergentintegrations.llm.openai import OpenAISpeechToText
+from curriculum import CURRICULUM, detect_topic
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 
@@ -409,7 +410,16 @@ async def ask_question(session_id: str, data: MessageCreate, current_user: dict 
     has_image = bool(session.get("image_base64"))
     subject = session.get("subject", "general")
     system_message = build_tutor_system_message(subject, len(existing_messages) == 0, has_image)
-    system_message += await get_learner_profile(current_user["user_id"], subject)
+    # Adaptive explanation depth: mastery of the incoming message's topic controls depth only
+    incoming_topic = detect_topic(subject, data.text)
+    mastery_level = None
+    if incoming_topic:
+        mastery_doc = await db.mastery.find_one(
+            {"user_id": current_user["user_id"], "subject": subject, "topic": incoming_topic},
+            {"_id": 0, "score": 1},
+        )
+        mastery_level = mastery_doc["score"] if mastery_doc else None
+    system_message += "\n\n" + depth_hint(mastery_level)
 
     try:
         chat = LlmChat(
@@ -509,7 +519,7 @@ Rules:
 - correct_index is the 0-based index of the correct option.
 - Vary the position of the correct answer across questions.
 - explanation: 1-3 sentences explaining why the answer is correct.
-- topic: a short 2-4 word name of the specific concept the question tests (e.g., "Binary Search Trees", "SQL Joins", "Normalization"). Reuse the same topic name for questions testing the same concept.
+- topic: MUST be exactly one of the allowed topics listed in the user message, copied verbatim in lowercase.
 - Questions must test genuine understanding of the material discussed, not trivia."""
 
 @api_router.get("/sessions/{session_id}/quiz")
@@ -524,7 +534,17 @@ async def get_quiz(session_id: str, current_user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="No quiz generated yet")
     return quiz
 
-def parse_quiz_questions(response_text: str) -> List[dict]:
+def normalise_topic(subject: str, raw_topic: str, question_text: str) -> Optional[str]:
+    """Map an LLM-provided topic onto CURRICULUM[subject]; fall back to keyword detection, then None."""
+    topics = CURRICULUM.get(subject)
+    if not topics:
+        return None
+    raw = (raw_topic or "").strip().lower()
+    if raw in topics:
+        return raw
+    return detect_topic(subject, f"{raw} {question_text}")
+
+def parse_quiz_questions(subject: str, response_text: str) -> List[dict]:
     match = re.search(r"\{.*\}", response_text, re.DOTALL)
     if not match:
         raise ValueError("No JSON found in LLM response")
@@ -544,7 +564,7 @@ def parse_quiz_questions(response_text: str) -> List[dict]:
                 "options": [str(o) for o in q["options"]],
                 "correct_index": q["correct_index"],
                 "explanation": str(q.get("explanation", "")),
-                "topic": str(q.get("topic", "")).strip() or "General",
+                "topic": normalise_topic(subject, str(q.get("topic", "")), q["question"]),
             })
     if not questions:
         raise ValueError("No valid questions parsed")
@@ -563,10 +583,14 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
         raise HTTPException(status_code=400, detail="Ask a question or upload an image first to generate a quiz")
 
     count = max(3, min(data.count or 5, 10))
+    subject = session.get("subject", "general")
     convo = "\n\n".join(
         f"{'Student' if m['role'] == 'user' else 'Tutor'}: {m['text'][:3000]}" for m in messages[-10:]
     )
     prompt = f"Study material / conversation:\n\n{convo if convo else '(See attached image for the study material)'}\n\nGenerate exactly {count} multiple-choice questions based on this material."
+    allowed_topics = CURRICULUM.get(subject)
+    if allowed_topics:
+        prompt += f"\n\nAllowed topics — tag each question with exactly one of these, verbatim: {', '.join(allowed_topics)}"
 
     try:
         chat = LlmChat(
@@ -580,8 +604,8 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
 
         quiz = {
             "id": str(uuid.uuid4()),
-            "subject": session.get("subject", "general"),
-            "questions": parse_quiz_questions(response_text),
+            "subject": subject,
+            "questions": parse_quiz_questions(subject, response_text),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         await db.sessions.update_one({"id": session_id}, {"$set": {"quiz": quiz}})
@@ -593,7 +617,9 @@ async def generate_quiz(session_id: str, data: QuizRequest, current_user: dict =
         raise HTTPException(status_code=500, detail="Failed to generate quiz. Please try again.")
 
 # --- Quiz Attempt History & Topic Mastery ---
-MASTERY_WEAK_THRESHOLD = 80
+ALPHA = 0.4            # weight on new evidence
+DEFAULT_MASTERY = 0.5  # prior for an unseen topic
+WEAK_TOPICS_LIMIT = 10
 
 class QuizAttemptCreate(BaseModel):
     session_id: str
@@ -602,60 +628,78 @@ class QuizAttemptCreate(BaseModel):
     total: int
     answers: Optional[List[Optional[int]]] = None
 
-def compute_topic_results(quiz: dict, answers: List[Optional[int]]) -> dict:
-    """Per-topic (correct, total) from the learner's answers against the cached quiz."""
+def depth_hint(level: Optional[float]) -> str:
+    if level is None:
+        return "Explain at standard depth."
+    if level < 0.40:
+        return "Assume little prior knowledge; derive the idea fully before the solution."
+    if level < 0.75:
+        return "Explain at standard depth."
+    return "Assume competence in this topic; omit elementary preliminaries and be concise."
+
+def compute_topic_results(subject: str, quiz: dict, answers: List[Optional[int]]) -> dict:
+    """Per-topic (correct, asked) from the learner's answers against the cached quiz."""
+    curriculum = CURRICULUM.get(subject, [])
     results = {}
     for i, q in enumerate(quiz.get("questions", [])):
-        topic = q.get("topic") or "General"
-        correct, total = results.get(topic, (0, 0))
+        topic = q.get("topic")
+        if topic not in curriculum:
+            topic = detect_topic(subject, f"{topic or ''} {q.get('question', '')}")
+        if not topic:
+            continue
+        correct, asked = results.get(topic, (0, 0))
         is_correct = i < len(answers) and answers[i] == q.get("correct_index")
-        results[topic] = (correct + (1 if is_correct else 0), total + 1)
+        results[topic] = (correct + (1 if is_correct else 0), asked + 1)
     return results
 
-async def update_mastery(user_id: str, subject: str, topic_results: dict) -> List[str]:
-    topics = []
-    for topic, (correct, total) in topic_results.items():
-        if total == 0:
+async def update_mastery(user_id: str, subject: str, topic_results: dict) -> List[dict]:
+    updated = []
+    for topic, (correct, asked) in topic_results.items():
+        if asked == 0:
             continue
-        topics.append(topic)
-        pct = round(correct / total * 100)
+        observed = correct / asked
         existing = await db.mastery.find_one(
             {"user_id": user_id, "subject": subject, "topic": topic}, {"_id": 0}
         )
-        if existing:
-            attempts = existing["attempts"] + 1
-            score = round((existing["score"] * existing["attempts"] + pct) / attempts)
-        else:
-            attempts, score = 1, pct
+        prior = existing["score"] if existing else DEFAULT_MASTERY
+        attempts = (existing["attempts"] if existing else 0) + 1
+        new_score = round((1 - ALPHA) * prior + ALPHA * observed, 4)
+        doc = {
+            "user_id": user_id,
+            "subject": subject,
+            "topic": topic,
+            "score": new_score,
+            "attempts": attempts,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
         await db.mastery.update_one(
             {"user_id": user_id, "subject": subject, "topic": topic},
-            {"$set": {"score": score, "attempts": attempts, "updated_at": datetime.now(timezone.utc).isoformat()}},
+            {"$set": {k: v for k, v in doc.items() if k not in ("user_id", "subject", "topic")}},
             upsert=True,
         )
-    return topics
+        updated.append(doc)
+    return updated
 
-async def get_learner_profile(user_id: str, subject: str) -> str:
-    """Personalisation: mastery-calibrated prompt suffix. Empty string on cold start."""
-    docs = await db.mastery.find(
+async def recommend_next(user_id: str, subject: str) -> Optional[dict]:
+    curriculum = CURRICULUM.get(subject)
+    if not curriculum:
+        return None
+    rows = await db.mastery.find(
         {"user_id": user_id, "subject": subject}, {"_id": 0}
-    ).sort("score", 1).to_list(20)
-    if not docs:
-        return ""
-    avg = sum(d["score"] for d in docs) / len(docs)
-    if avg >= 80:
-        level, guidance = "advanced", "skip the basics; focus on edge cases, optimisations and trade-offs"
-    elif avg >= 50:
-        level, guidance = "intermediate", "be concise on fundamentals and go deeper on nuances"
-    else:
-        level, guidance = "beginner", "explain fundamentals step-by-step with simple analogies"
-    weak = [d["topic"] for d in docs if d["score"] < MASTERY_WEAK_THRESHOLD][:5]
-    profile = (
-        f"\n\nLEARNER PROFILE (from quiz mastery history):\n"
-        f"- Demonstrated level: {level} (average mastery {round(avg)}%). Calibrate explanation depth accordingly: {guidance}."
-    )
-    if weak:
-        profile += f"\n- Weak topics to reinforce when relevant: {', '.join(weak)}."
-    return profile
+    ).sort("score", 1).to_list(200)
+    if not rows:
+        # cold start: first curriculum topic not yet seen
+        return {
+            "subject": subject,
+            "topic": curriculum[0],
+            "reason": f"Start here — the first topic in the {subject.upper()} curriculum you haven't been quizzed on yet.",
+        }
+    weakest = rows[0]
+    return {
+        "subject": subject,
+        "topic": weakest["topic"],
+        "reason": f"Your lowest mastery in {subject.upper()} at {round(weakest['score'] * 100)}%.",
+    }
 
 @api_router.post("/quiz-attempts")
 async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depends(get_current_user)):
@@ -669,11 +713,12 @@ async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depe
         raise HTTPException(status_code=404, detail="Session not found")
 
     subject = session.get("subject", "general")
-    topics = []
+    topics, mastery_rows = [], []
     quiz = session.get("quiz")
     if data.answers and quiz and quiz.get("id") == data.quiz_id:
-        topic_results = compute_topic_results(quiz, data.answers)
-        topics = await update_mastery(current_user["user_id"], subject, topic_results)
+        topic_results = compute_topic_results(subject, quiz, data.answers)
+        mastery_rows = await update_mastery(current_user["user_id"], subject, topic_results)
+        topics = sorted(topic_results.keys())
 
     attempt = {
         "id": str(uuid.uuid4()),
@@ -689,7 +734,7 @@ async def record_quiz_attempt(data: QuizAttemptCreate, current_user: dict = Depe
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.quiz_attempts.insert_one(dict(attempt))
-    return attempt
+    return {**attempt, "mastery": mastery_rows}
 
 @api_router.get("/quiz-attempts")
 async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
@@ -699,9 +744,13 @@ async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
 
     mastery = await db.mastery.find(
         {"user_id": current_user["user_id"]}, {"_id": 0}
-    ).sort("score", 1).to_list(100)
-    weak_topics = [m for m in mastery if m["score"] < MASTERY_WEAK_THRESHOLD]
-    recommended = weak_topics[0] if weak_topics else None
+    ).sort("score", 1).to_list(200)
+    weak_topics = [
+        {"subject": m["subject"], "topic": m["topic"], "score": m["score"], "attempts": m["attempts"]}
+        for m in mastery[:WEAK_TOPICS_LIMIT]
+    ]
+    rec_subject = next((a["subject"] for a in attempts if a.get("subject") in CURRICULUM), "dsa")
+    recommended = await recommend_next(current_user["user_id"], rec_subject)
 
     if attempts:
         pcts = [a["percentage"] for a in attempts]
@@ -718,12 +767,25 @@ async def list_quiz_attempts(current_user: dict = Depends(get_current_user)):
             "average": round(sum(pcts) / len(pcts)),
             "best": max(pcts),
             "subjects": subject_stats,
-            "topics": mastery,
-            "recommended_topic": recommended,
+            "weak_topics": weak_topics,
+            "recommended_next": recommended,
         }
     else:
-        stats = {"total_attempts": 0, "average": 0, "best": 0, "subjects": [], "topics": [], "recommended_topic": None}
+        stats = {
+            "total_attempts": 0, "average": 0, "best": 0, "subjects": [],
+            "weak_topics": weak_topics, "recommended_next": recommended,
+        }
     return {"attempts": attempts, "stats": stats}
+
+@api_router.get("/mastery")
+async def get_mastery(current_user: dict = Depends(get_current_user)):
+    rows = await db.mastery.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("score", 1).to_list(500)
+    grouped = {}
+    for r in rows:
+        grouped.setdefault(r["subject"], []).append(r)
+    return {"mastery": grouped, "total_topics": len(rows)}
 
 @api_router.get("/")
 async def root():
@@ -738,6 +800,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+async def ensure_indexes():
+    await db.mastery.create_index([("user_id", 1), ("subject", 1), ("topic", 1)], unique=True)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

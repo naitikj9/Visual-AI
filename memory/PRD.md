@@ -93,6 +93,13 @@ VisualAI is an intelligent web-based AI tutor that allows users to upload images
   - Verified by testing agent (iteration_11.json): 7/7 new backend tests + 100% frontend
   - NOTE: app is DEPLOYED to production (https://rebase-deploy.emergent.host); preview changes require redeploy to go live
 
+- **June 2026 (Capstone alignment — Parts A-D COMPLETE)**:
+  - Part A-C (previous fork): curriculum.py taxonomy, EWMA mastery in db.mastery (unique compound index user_id+subject+topic), GET /api/mastery, adaptive depth hints in tutor prompt, Progress panel UI, 8 new pytest tests (48/48 total pass)
+  - Part D (this fork): README.md corrected — httpOnly cookie auth flow (no localStorage/interceptor claims), 48 automated backend tests with per-file breakdown, Deployment=Emergent (Cloudflare removed), /api/mastery + mastery collection added to API reference, directory structure updated (curriculum.py, tests/)
+  - Git cleanup: memory/test_credentials.md removed from git tracking (git rm --cached) + added to .gitignore; file kept locally for testing agents
+  - Frontend regression passed (iteration_12.json): 100% — Progress panel (stats, recommended topic, Focus Areas, chart, attempts), Start learning flow, chat/AI response, session switch/delete, dark mode persistence, logout/auth redirects
+  - Data note (not a bug): demo user's 3 old quiz attempts predate the mastery collection, so topic-mastery-section is hidden for them (renders only when mastery rows exist; wiring verified by test_mastery.py)
+
 ## Backlog
 - P1: Enable ML/OS/CN subjects (currently "coming soon")
 - P2: Quiz attempt dedup (unique user_id+quiz_id) & pagination on /api/quiz-attempts

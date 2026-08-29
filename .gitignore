@@ -95,3 +95,6 @@ frontend/node_modules/.cache/default-development/6.pack
 credentials.json
 *.key
 .credentials
+
+# Local test credentials (never commit real secrets)
+memory/test_credentials.md

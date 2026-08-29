@@ -106,30 +106,32 @@ Computer Science students frequently need help understanding complex concepts, a
 | Layer | Technology | Purpose |
 |---|---|---|
 | Frontend | React 18, Tailwind CSS, Shadcn/UI | UI framework, styling, component library |
-| State Mgmt | React Context (AuthContext) | Authentication state, token management |
+| State Mgmt | React Context (AuthContext) | Authentication state (cookie-based sessions) |
 | Markdown | react-markdown + react-syntax-highlighter | Rendering AI responses with code blocks |
 | Backend | FastAPI (Python) | REST API server |
 | Database | MongoDB (via Motor async driver) | User accounts, chat sessions, messages |
-| Auth | JWT (python-jose + passlib/bcrypt) | Stateless token-based authentication |
-| AI | OpenAI GPT-4o | Text + Vision understanding |
-| Deployment |Cloudflare | Hosting, CI/CD, preview environments |
+| Auth | JWT in httpOnly cookies (python-jose + passlib/bcrypt) | Secure cookie-based authentication |
+| AI | OpenAI GPT-4o + Whisper | Text + Vision understanding, speech-to-text |
+| Deployment | Emergent | Hosting, CI/CD, preview environments |
 
 ### Directory Structure
 
 ```
 /app
 +-- backend/
-|   +-- server.py            # FastAPI app -- auth, sessions, AI endpoints
+|   +-- server.py            # FastAPI app -- auth, sessions, AI, quiz, mastery endpoints
+|   +-- curriculum.py        # Topic taxonomy per subject (DSA / DBMS)
+|   +-- tests/               # 48 automated pytest tests
 |   +-- requirements.txt     # Python dependencies
-|   +-- .env                 # MONGO_URL, JWT_SECRET_KEY, OpenAI_LLM_KEY
+|   +-- .env                 # MONGO_URL, JWT_SECRET_KEY, EMERGENT_LLM_KEY
 |
 +-- frontend/
 |   +-- src/
 |   |   +-- App.js           # Root -- routing, auth guards
 |   |   +-- contexts/
-|   |   |   +-- AuthContext.js    # Auth state, token persistence
+|   |   |   +-- AuthContext.js    # Auth state (httpOnly cookie sessions)
 |   |   +-- lib/
-|   |   |   +-- api.js           # Axios client with auth interceptor
+|   |   |   +-- api.js           # Axios client (withCredentials: true)
 |   |   +-- components/
 |   |       +-- AuthPage.js       # Login / Register form
 |   |       +-- Layout.js         # Main layout with sidebar
@@ -154,11 +156,12 @@ Computer Science students frequently need help understanding complex concepts, a
 
 VisualAI uses **JWT (JSON Web Token)** for stateless authentication:
 
-1. **Registration** -- User submits email + password. Password is hashed with bcrypt and stored in MongoDB. A JWT token is issued.
-2. **Login** -- Credentials are verified against the stored hash. A JWT token (valid for 72 hours) is returned.
-3. **Token Persistence** -- The frontend stores the token in `localStorage` and attaches it as a `Bearer` header to every API request via an Axios interceptor.
-4. **Route Protection** -- React's `ProtectedRoute` component checks for a valid token before rendering the app. Unauthenticated users are redirected to `/login`.
-5. **Data Isolation** -- All session queries are filtered by `user_id` extracted from the JWT, ensuring users only see their own data.
+1. **Registration** -- User submits email + password. Password is hashed with bcrypt and stored in MongoDB. A JWT is issued and set as an **httpOnly cookie**.
+2. **Login** -- Credentials are verified against the stored hash. A JWT (valid for 72 hours) is set as an httpOnly cookie in the response.
+3. **Token Persistence** -- The JWT lives in an **httpOnly, Secure, SameSite cookie** that JavaScript cannot read (XSS-safe). The Axios client sends it automatically on every request via `withCredentials: true`; there is no `localStorage` token storage. A `Bearer` header fallback exists for non-browser API clients.
+4. **Route Protection** -- On load, the frontend calls `GET /api/auth/me` (cookie attached automatically) to resolve the current user. React's `ProtectedRoute` redirects unauthenticated users to `/login`.
+5. **Logout** -- `POST /api/auth/logout` clears the auth cookie server-side.
+6. **Data Isolation** -- All session, quiz, and mastery queries are filtered by `user_id` extracted from the JWT, ensuring users only see their own data.
 
 ### 2. Subject-Specific Prompting
 
@@ -195,7 +198,7 @@ User opens app
     |
     v
 [Login / Register Page]
-    |  (JWT token issued & stored)
+    |  (JWT set as httpOnly cookie)
     v
 [Main Dashboard - Empty State]
     |  User clicks "DSA" or "DBMS"
@@ -240,7 +243,7 @@ User opens app
     |
     +-- User switches/creates new sessions via Sidebar
     |
-    +-- User logs out (token cleared, redirect to login)
+    +-- User logs out (auth cookie cleared, redirect to login)
 ```
 
 ---
@@ -253,41 +256,46 @@ The application was tested using a multi-layered approach:
 
 | Layer | Method | Scope |
 |---|---|---|
-| **Backend Unit** | curl + pytest | Auth endpoints, session CRUD, input validation |
+| **Backend Unit** | pytest (48 automated tests) | Auth, session CRUD, quiz attempts, weak topics, mastery model, input validation |
 | **Backend Integration** | Automated test suite | Full auth flow, protected routes, user isolation |
-| **Frontend E2E** | Playwright (automated) | Login, registration, chat flow, logout |
+| **Frontend E2E** | Playwright (automated) | Login, registration, chat flow, quiz, progress panel, logout |
 | **AI Response Quality** | Manual + automated | Structured format, follow-up detection, code rendering |
-| **Regression** | Testing agent (24 tests) | Full regression after each feature addition |
+| **Regression** | Full pytest suite re-run | After each feature addition |
 
-### Test Cases Covered
+### Test Cases Covered (48 automated backend tests)
 
-**Authentication (15 backend tests):**
-- Register with valid credentials (returns JWT + user)
+**Authentication (`test_auth.py` -- 15 tests):**
+- Register with valid credentials (sets httpOnly cookie + returns user)
 - Register with duplicate email (409 Conflict)
 - Register with short password (400 Bad Request)
-- Login with valid credentials (returns JWT)
-- Login with wrong password (401 Unauthorized)
-- GET /api/auth/me with valid token (returns user)
-- GET /api/auth/me with invalid token (401)
-- Access protected endpoints without auth (401)
+- Login with valid credentials / wrong password (401)
+- GET /api/auth/me with valid cookie, invalid token (401), and no auth (401)
 - Sessions are scoped to authenticated user only
 
-**Frontend (9 E2E tests):**
-- Login page renders correctly
-- Switch between login/register modes
-- Successful registration redirects to app
-- Successful login redirects to app
-- Logout clears session and redirects to login
-- Unauthenticated access redirects to /login
-- Chat interface loads after auth
-- Messages render with proper formatting
-- Code blocks render with syntax highlighting
+**Voice, PDF export & sharing (`test_new_features.py` -- 14 tests):**
+- Transcription endpoint auth and validation
+- Share link creation, public read-only access, and revocation
+- Quiz generation endpoint auth and caching
+
+**Quiz attempts (`test_quiz_attempts.py` -- 7 tests):**
+- Recording attempts, stats aggregation (average/best), per-user isolation
+
+**Weak topics (`test_weak_topics.py` -- 4 tests):**
+- Per-subject averages, weakest-first ordering, revision thresholds
+
+**Mastery model (`test_mastery.py` -- 8 tests):**
+- EWMA score updates on correct/incorrect answers
+- Topic tagging validation against the curriculum taxonomy
+- GET /api/mastery returns per-topic rows for the authenticated user only
+- Adaptive depth level derived from mastery score (beginner/intermediate/advanced)
+- Cold-start fallback when no mastery data exists
 
 ### Validation Results
 
-All **24 tests passed** across backend and frontend test suites. Key validations:
-- User data isolation confirmed (User A cannot see User B's sessions)
+All **48 automated backend tests pass**. Key validations:
+- User data isolation confirmed (User A cannot see User B's sessions, attempts, or mastery)
 - JWT expiry and invalid token handling verified
+- Mastery scores update correctly per topic after each quiz attempt
 - Optimistic UI updates confirmed (message appears before AI responds)
 - Code block rendering with copy functionality verified
 
@@ -412,6 +420,9 @@ Open `http://localhost:3000` in your browser.
 | GET | `/api/sessions/:id/quiz` | Get the cached quiz for a session | Yes |
 | POST | `/api/quiz-attempts` | Record a quiz attempt (score/total + per-question answers; updates per-topic mastery) | Yes |
 | GET | `/api/quiz-attempts` | List attempts + stats (average, best, per-subject weakest-first, ranked topic mastery, recommended next topic) | Yes |
+| GET | `/api/mastery` | All per-topic mastery rows for the current user (subject, topic, EWMA score, attempts, updated_at) | Yes |
+
+**Mastery collection:** each quiz answer updates a row in the dedicated `mastery` MongoDB collection keyed by a unique compound index on `(user_id, subject, topic)`. Scores use an Exponential Weighted Moving Average (EWMA) so recent performance weighs more than old attempts. The tutor reads this model at request time to adapt explanation depth.
 
 ### Sharing
 
